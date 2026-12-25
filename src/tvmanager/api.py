@@ -9,7 +9,7 @@ import functools
 import threading
 import time
 
-from tvmanager import __version__, backup, changes, packages, storage, themes
+from tvmanager import __version__, appchanges, backup, changes, packages, storage, themes
 from tvmanager import layout as layouts
 from tvmanager.device import LAUNCHER, AdbTransport, ConnectError, Query, QueryError, Tv, parse_address
 from tvmanager.safety import _components
@@ -26,6 +26,9 @@ PAGE_FUNCTIONS = (
     "preview_theme",
     "preview_layout",
     "preview_undo",
+    "preview_apps",
+    "keep_as_it_is",
+    "import_record",
     "apply",
     "disconnect",
     "forget_tv",
@@ -67,7 +70,15 @@ def _name(package):
 
 def _describe_point(point):
     keys = ("created", "reason", "status")
-    return {key: str(point.data[key]) for key in keys} | {"id": point.id, "first": bool(point.data.get("first"))}
+    apps = point.data.get("apps", {"action": "", "before": {}})
+    return {key: str(point.data[key]) for key in keys} | {
+        "id": point.id,
+        "first": bool(point.data.get("first")),
+        "kind": point.kind,
+        "action": apps["action"],
+        "apps": [_name(package) for package in apps["before"]],
+        "packages": list(apps["before"]),
+    }
 
 
 class Api:
@@ -77,7 +88,7 @@ class Api:
         self._tv: Tv | None = None
         self._info = None
         self._identity = ""
-        self._plan: changes.Plan | None = None
+        self._plan: changes.Plan | appchanges.AppPlan | None = None
         self._pause = pause
         self._phase = "idle"
         self._busy = threading.Lock()
@@ -125,7 +136,7 @@ class Api:
 
     @_answer
     def apps(self):
-        return packages.list_apps(self._connected(), self._info.brand)
+        return packages.list_apps(self._connected(), self._info.brand) | {"unfinished": self._unfinished()}
 
     @_answer
     def home(self):
@@ -136,9 +147,13 @@ class Api:
         result = {
             "points": [_describe_point(point) for point in points],
             "damaged": damaged,
-            "unfinished": next((p.id for p in points if p.data["status"] == backup.APPLYING), ""),
+            "unfinished": self._unfinished(),
             "folder": str(root / "backups"),
         }
+        result["records"] = [
+            {"name": r["name"], "created": r["created"].isoformat(), "host": r["host"], "off_now": r["off_now"]}
+            for r in appchanges.find_records(root, appchanges.read_states(tv))
+        ]
         try:
             changes.require_launcher(tv)
         except changes.ChangeError as error:
@@ -173,7 +188,24 @@ class Api:
     @_answer
     def preview_undo(self, point_id):
         point = backup.load(self._root(), str(point_id))
+        if point.kind == backup.APPS:
+            return self._offer_apps(appchanges.plan_undo(self._connected(), self._info.brand, point))
         return self._offer(changes.plan_undo(self._ready(), point))
+
+    @_answer
+    def preview_apps(self, action, chosen):
+        return self._offer_apps(appchanges.plan(self._connected(), self._info.brand, action, chosen))
+
+    @_answer
+    def keep_as_it_is(self, point_id):
+        """Stop pointing out an unfinished change to apps. Nothing on the TV changes."""
+        point = backup.load(self._root(), str(point_id))
+        if point.kind == backup.APPS:
+            point.mark(backup.DONE)
+
+    @_answer
+    def import_record(self, name):
+        appchanges.import_record(self._connected(), self._root(), str(name), self._info.name)
 
     @_answer
     def apply(self, plan_id):
@@ -183,9 +215,14 @@ class Api:
             plan, self._plan = self._plan, None
             if not plan or plan.id != plan_id:
                 raise changes.ChangeError("Preview the change again first.")
+            if isinstance(plan, appchanges.AppPlan):
+                point, refused = appchanges.apply(
+                    tv, self._root(), plan, self._info.name, self._info.brand, self._say, self._pause
+                )
+                return {"point": point.id, "refused": refused}
             mine = self._layout(changes.read_state(tv))
             point = changes.apply(tv, self._root(), plan, self._info.name, mine, self._say, self._pause)
-            return {"point": point.id}
+            return {"point": point.id, "refused": []}
 
     @_answer
     def disconnect(self):
@@ -236,6 +273,21 @@ class Api:
 
     def _layout(self, state) -> dict:
         return layouts.load(self._root()) or layouts.from_config(state.config)
+
+    def _unfinished(self) -> dict | None:
+        points = backup.list_points(self._root())[0]
+        return next((_describe_point(p) for p in points if p.data["status"] == backup.APPLYING), None)
+
+    def _offer_apps(self, plan):
+        self._plan = plan
+        return {
+            "plan": plan.id,
+            "title": plan.title,
+            "action": plan.action,
+            "items": plan.items,
+            "notes": plan.notes,
+            "unchanged": False,
+        }
 
     def _offer(self, plan, theme=None):
         self._plan = plan

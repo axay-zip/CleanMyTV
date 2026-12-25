@@ -7,9 +7,11 @@ Please use GitHub's private vulnerability reporting on this repository's Securit
 ## What this version relies on
 
 - **Fixed commands.** Questions are constants in `Query` in `src/tvmanager/device.py`, and tests fail if one could change
-  a TV. Changes are made only in `src/tvmanager/tvfiles.py`, from fixed templates and file names that match a strict
-  pattern. The one exception is restarting the home screen, which uses an unchanged copy of cleanyourtv's code.
+  a TV. Changes are made only in `src/tvmanager/tvfiles.py` and `src/tvmanager/appchanges.py`, from fixed templates
+  and names that match a strict pattern. The one exception is restarting the home screen, which uses an unchanged copy of cleanyourtv's code.
 - **Only what you previewed.** The page can apply the last preview by its id. It can't send file names or settings then.
+- **Locked apps stay locked.** The page only sends package names. Whether an app may be changed is decided again from
+  the TV's own answers when you preview and once more just before the change.
 - **Backup first.** If the backup can't be made and read back, nothing is sent. New files are checked on the TV before
   they replace anything.
 - **No network port.** The window gets its page as text. `scripts/smoke_window.py` fails if a port is opened.

@@ -1,7 +1,7 @@
 """What must stay on.
 
 FIXED and FIXED_EXCEPT come from CORE_RE and CORE_OK in cleanyourtv's tools/recovery.py (MIT, Gathin);
-tests/test_safety.py checks that ours stay at least as strict. The live checks ask this TV which apps
+tests/test_core.py checks that ours stay at least as strict. The live checks ask this TV which apps
 it is relying on now. A question it cannot answer locks everything that might have been the answer.
 """
 
@@ -53,7 +53,7 @@ def _components(text: str) -> set[str]:
     return set(_COMPONENT.findall(text))
 
 
-def _home(tv: Tv) -> set[str]:
+def home_apps(tv: Tv) -> set[str]:
     owner = _components(tv.ask(Query.HOME)) - {"android"}
     # No single owner means Android would show a chooser: any of the claimants may be the one in use.
     return owner or _components(tv.ask(Query.HOME_APPS))
@@ -89,7 +89,12 @@ def _names(pattern: str) -> re.Pattern:
 
 
 _CHECKS = [
-    (_home, "home screen", "This is the TV's home screen right now.", _names(r"launcher|home|leanback|setupwraith")),
+    (
+        home_apps,
+        "home screen",
+        "This is the TV's home screen right now.",
+        _names(r"launcher|home|leanback|setupwraith"),
+    ),
     (
         _keyboard,
         "on-screen keyboard",

@@ -3,7 +3,7 @@
 
 const $ = (id) => document.getElementById(id);
 const GROUPS = {
-  protected: ["Protected", "The TV needs these to start, show a home screen or be controlled. They will stay locked."],
+  protected: ["Protected", "The TV needs these to start, show a home screen or be controlled. They are locked."],
   job: ["Has a job", "Each of these runs a feature. Turning one off is fine if you never use that feature."],
   app: ["Your apps", "Things you watch, listen to or use. The app never suggests removing these."],
   junk: ["Likely junk", "Adverts, tracking, shop demos and leftovers that most people never use."],
@@ -27,9 +27,10 @@ const HELP = {
 const PHASES = {
   backing_up: "Saving a backup…", sending: "Sending the new home screen. Nothing has changed yet…",
   applying: "Switching the home screen…", checking: "Checking the TV's home screen…",
+  switching_apps: "Changing the apps…", undoing_apps: "That didn't work. Putting the apps back…",
   undoing: "That didn't work. Putting your old home screen back…",
 };
-const state = { tv: null, apps: [], group: null, home: null, layout: null, plan: null, images: {} };
+const state = { tv: null, apps: [], group: null, home: null, layout: null, plan: null, images: {}, picked: new Set() };
 let api;
 
 function el(tag, text, className) {
@@ -76,6 +77,7 @@ function setTv(tv) {
   state.tv = tv;
   state.apps = [];
   state.group = state.home = state.layout = null;
+  state.picked.clear();
   $("search").value = "";
   $("state").value = $("origin").value = "all";
   $("tv-name").textContent = tv ? tv.name + ", Android " + tv.android : "No TV connected";
@@ -148,14 +150,16 @@ async function loadApps(differentTv) {
   $("refresh").disabled = false;
   if (!result.ok) return showProblem(box, result);
   state.apps = result.apps;
+  state.picked.clear();
   const notes = [];
   if (differentTv) notes.push("This is a different TV from the one last seen at this address (" + differentTv + ").");
   if (result.unconfirmed.length) {
     notes.push("The TV didn't say which app is its " + result.unconfirmed.join(", ") + ". Every app that might be is locked.");
   }
   box.replaceChildren(...notes.map((note) => el("p", note)));
+  if (result.unfinished && result.unfinished.kind === "apps") box.append(unfinishedApps(result.unfinished));
   const off = state.apps.filter((app) => !app.enabled).length;
-  $("apps-summary").textContent = state.apps.length + " apps, " + off + " of them turned off. This page only looks. It can't turn anything off.";
+  $("apps-summary").textContent = state.apps.length + " apps, " + off + " of them turned off. Tick apps to turn them off or on. Nothing changes until you confirm.";
   $("apps-body").hidden = false;
   drawBars();
   drawList();
@@ -182,6 +186,55 @@ function drawBars() {
   $("group-help").textContent = state.group ? GROUPS[state.group][1] : "Select a colour to see one group. Open an app to see why it is there.";
 }
 
+function button(text, run, label) {
+  const node = el("button", text);
+  node.type = "button";
+  node.onclick = run;
+  if (label) node.setAttribute("aria-label", label);
+  return node;
+}
+
+function unfinishedApps(point) {
+  const box = el("div", undefined, "problem");
+  const redo = { off: "Finish turning off", on: "Finish turning on" }[point.action];
+  box.append(el("strong", "The last change to apps didn't finish: " + point.apps.join(", ") + "."));
+  const actions = el("div", undefined, "actions");
+  if (redo) {
+    actions.append(button(redo, () => preview("preview_apps", point.action, point.packages)),
+      button("Undo it", () => preview("preview_undo", point.id)));
+  }
+  actions.append(button("Keep it as it is now", async () => {
+    const result = await call("keep_as_it_is", point.id);
+    if (!result.ok) return showProblem($("apps-status"), result);
+    state.home = null;
+    await loadApps("");
+  }));
+  box.append(actions);
+  return box;
+}
+
+const suggested = () => state.apps.filter((app) => app.group === "junk" && app.enabled);
+
+function drawPicked() {
+  const picked = state.apps.filter((app) => state.picked.has(app.package));
+  const on = picked.filter((app) => app.enabled).length;
+  $("picked").hidden = !picked.length;
+  $("picked-count").textContent = picked.length + " selected";
+  $("turn-off").hidden = !on;
+  $("turn-off").textContent = "Turn off " + on;
+  $("turn-on").hidden = on === picked.length;
+  $("turn-on").textContent = "Turn on " + (picked.length - on);
+  const count = suggested().length;
+  $("suggest").hidden = !count;
+  $("suggest").textContent = "Select suggested (" + count + ")";
+  $("suggest-help").textContent = count ? "Ticks the likely junk that is still on, for you to review." : "No likely junk is on.";
+}
+
+function previewPicked(action) {
+  const wanted = state.apps.filter((app) => state.picked.has(app.package) && app.enabled === (action === "off"));
+  preview("preview_apps", action, wanted.map((app) => app.package));
+}
+
 function drawRow(app) {
   const row = el("li");
   const details = el("details");
@@ -201,11 +254,29 @@ function drawRow(app) {
   add("Origin", app.origin);
   add("Other people's TVs", app.evidence);
   details.append(summary, facts);
-  row.append(details);
+  if (!app.preinstalled && app.group !== "protected") {
+    const remove = button("Uninstall…", () => preview("preview_apps", "uninstall", [app.package]), "Uninstall " + (app.name || app.package));
+    const cell = el("dd");
+    cell.append(remove);
+    facts.append(el("dt", "Remove for good"), cell);
+  }
+  const pick = el("label", undefined, "pick");
+  if (app.group === "protected" && app.enabled) pick.title = "Locked. " + app.reason;
+  else {
+    const tick = el("input");
+    tick.type = "checkbox";
+    tick.dataset.pick = app.package;
+    tick.checked = state.picked.has(app.package);
+    tick.setAttribute("aria-label", "Select " + (app.name || app.package));
+    tick.onchange = () => { state.picked[tick.checked ? "add" : "delete"](app.package); drawPicked(); };
+    pick.append(tick);
+  }
+  row.append(pick, details);
   return row;
 }
 
 function drawList() {
+  drawPicked();
   const words = $("search").value.trim().toLowerCase();
   const found = state.apps.filter((app) =>
     (!state.group || app.group === state.group) &&
@@ -232,12 +303,12 @@ async function loadHome() {
   if (!result.ok) return boxes.forEach((box) => showProblem(box, result));
   state.home = result;
   boxes.forEach((box) => { box.textContent = ""; });
-  if (result.unfinished) {
+  if (result.unfinished && result.unfinished.kind === "home") {
     boxes.forEach((box) => {
       showProblem(box, { message: "The last change to this TV didn't finish." });
       const button = el("button", "Put the old home screen back");
       button.type = "button";
-      button.onclick = () => preview("preview_undo", result.unfinished);
+      button.onclick = () => preview("preview_undo", result.unfinished.id);
       box.append(button);
     });
   }
@@ -348,15 +419,31 @@ function drawPoints() {
   const rows = state.home.points.map((point) => {
     const row = el("li");
     const what = el("span", undefined, "who");
-    what.append(el("b", point.reason), el("small", new Date(point.created).toLocaleString() + (point.first ? ". The first backup, always kept." : "")));
+    what.append(el("b", point.reason), el("small", new Date(point.created).toLocaleString() + (point.first ? ". Always kept." : "")));
+    if (point.apps.length) what.append(el("small", point.apps.join(", ")));
     if (words[point.status]) what.append(el("small", words[point.status]));
     const button = el("button", "Put it back");
     button.type = "button";
     button.setAttribute("aria-label", "Put back the home screen from " + new Date(point.created).toLocaleString());
     button.onclick = () => preview("preview_undo", point.id);
-    row.append(what, button);
+    row.append(what);
+    if (point.action !== "uninstall") row.append(button);
     return row;
   });
+  $("records").replaceChildren(...state.home.records.map((record) => {
+    const box = el("div", undefined, "record");
+    const add = el("button", "Add to backups");
+    add.type = "button";
+    add.onclick = async () => {
+      const result = await call("import_record", record.name);
+      if (!result.ok) return showProblem($("backups-status"), result);
+      state.home = null;
+      await loadHome();
+    };
+    box.append(el("p", "cleanyourtv's own scripts left a record on this computer from " + new Date(record.created).toLocaleString()
+      + ", for a TV at " + record.host + ". " + record.off_now + " apps that were on then are off on this TV now. Add it if it was this TV, and you can turn them on again together."), add);
+    return box;
+  }));
   $("points").replaceChildren(...(rows.length ? rows : [el("li", "No backups yet. The first is made just before your first change.", "empty")]));
   $("backups-folder").textContent = "Saved in " + state.home.folder + (state.home.damaged ? ". Backups that can't be read: " + state.home.damaged + "." : "");
 }
@@ -366,7 +453,8 @@ async function preview(name, ...args) {
   if (dialog.open) return;
   state.plan = null;
   $("plan-title").textContent = "Working out the changes…";
-  $("plan-details").hidden = $("plan-apply").hidden = $("plan-image").hidden = true;
+  $("plan-details").hidden = $("plan-apply").hidden = $("plan-image").hidden = $("plan-sure").hidden = true;
+  $("sure").checked = $("plan-apply").disabled = false;
   $("plan-description").textContent = $("plan-status").textContent = "";
   $("plan-close").disabled = false;
   $("plan-close").textContent = "Cancel";
@@ -379,6 +467,26 @@ async function preview(name, ...args) {
   }
   state.plan = result.plan;
   $("plan-title").textContent = result.title;
+  const forApps = Boolean(result.items);
+  $("plan-heading").hidden = $("plan-pictures").hidden = forApps;
+  $("plan-apps").replaceChildren(...(result.items || []).map((item) => {
+    const row = el("li");
+    row.dataset.group = item.group;
+    row.append(el("b", item.name));
+    if (item.name !== item.package) row.append(el("small", item.package));
+    if (item.warning) row.append(el("span", item.warning));
+    return row;
+  }));
+  $("plan-notes").replaceChildren(...result.notes.map((note) => el("li", note)));
+  if (forApps) {
+    $("plan-description").textContent = "";
+    $("plan-settings").hidden = $("plan-credits").hidden = true;
+    $("plan-details").hidden = $("plan-apply").hidden = false;
+    $("plan-apply").textContent = name === "preview_undo" ? "Put it back" : result.title;
+    $("plan-sure").hidden = result.action !== "uninstall";
+    $("plan-apply").disabled = result.action === "uninstall";
+    return;
+  }
   $("plan-description").textContent = result.description;
   if (name === "preview_theme") {
     $("plan-image").src = await imageFor(args[0]);
@@ -396,7 +504,6 @@ async function preview(name, ...args) {
     row.append(head, el("td", setting.before), el("td", setting.after));
     return row;
   }));
-  $("plan-notes").replaceChildren(...result.notes.map((note) => el("li", note)));
   $("plan-credits").hidden = !result.credits;
   $("plan-credits").querySelector("pre").textContent = result.credits;
   $("plan-details").hidden = false;
@@ -406,7 +513,8 @@ async function preview(name, ...args) {
 
 async function applyPlan() {
   const box = $("plan-status");
-  $("plan-details").hidden = $("plan-apply").hidden = true;
+  const forApps = $("plan-heading").hidden;
+  $("plan-details").hidden = $("plan-apply").hidden = $("plan-sure").hidden = true;
   $("plan-close").disabled = true;
   box.textContent = PHASES.backing_up;
   let active = true;
@@ -420,10 +528,14 @@ async function applyPlan() {
   state.plan = state.home = null;
   $("plan-close").disabled = false;
   $("plan-close").textContent = "Close";
-  if (result.ok) box.textContent = "Done. Your TV has the new home screen, and the old one is under Backups.";
+  if (result.ok && forApps) {
+    box.textContent = "Done. The TV passed its checks. This change is listed under Backups."
+      + (result.refused.length ? " The TV refused to change: " + result.refused.join(", ") + "." : "");
+  } else if (result.ok) box.textContent = "Done. Your TV has the new home screen, and the old one is under Backups.";
   else showProblem(box, result);
   $("plan-close").focus();
   await loadHome();
+  if (forApps && state.tv) await loadApps("");
 }
 
 async function begin() {
@@ -449,6 +561,19 @@ async function begin() {
       clock_format: $("clock").value, fill_dock: $("fill").checked });
   };
   $("layout-reset").onclick = resetLayout;
+  $("suggest").onclick = () => {
+    suggested().forEach((app) => state.picked.add(app.package));
+    state.group = "junk";
+    $("search").value = "";
+    $("state").value = "on";
+    $("origin").value = "all";
+    drawBars();
+    drawList();
+  };
+  $("turn-off").onclick = () => previewPicked("off");
+  $("turn-on").onclick = () => previewPicked("on");
+  $("clear").onclick = () => { state.picked.clear(); drawList(); };
+  $("sure").onchange = () => { $("plan-apply").disabled = !$("sure").checked; };
   $("plan-apply").onclick = applyPlan;
   $("plan-close").onclick = () => $("plan").close();
   $("plan").oncancel = (event) => { if ($("plan-close").disabled) event.preventDefault(); };

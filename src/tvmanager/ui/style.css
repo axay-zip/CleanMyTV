@@ -83,6 +83,16 @@ main > section { padding: 32px 28px 40px; }
 #shown { color: var(--soft); min-width: 90px; text-align: right; }
 
 .list { list-style: none; margin: 14px 0 0; padding: 0; background: var(--surface); border: 1px solid var(--line); }
+.list li { display: flex; }
+.list details { flex: 1; min-width: 0; }
+.pick { flex: 0 0 40px; display: flex; justify-content: center; padding-top: 14px; }
+.pick input { width: 16px; height: 16px; margin: 0; padding: 0; }
+.suggest { margin-top: 14px; color: var(--soft); }
+.picked { position: sticky; bottom: -1px; display: flex; align-items: center; gap: 8px; padding: 12px 14px; background: var(--surface);
+  border: 1px solid var(--line); border-top: 3px solid var(--action); }
+#picked-count { margin-right: auto; font-weight: 600; }
+.record { border: 1px solid var(--line); padding: 14px; margin-top: 18px; }
+.record button { margin-top: 10px; }
 .list li + li { border-top: 1px solid var(--line); }
 .list summary { display: grid; grid-template-columns: 5px minmax(200px, 5fr) minmax(200px, 6fr) 84px; gap: 14px; align-items: center;
   padding: 9px 14px 9px 0; cursor: pointer; list-style: none; }
@@ -153,6 +163,12 @@ dialog::backdrop { background: rgb(8 12 20 / .6); }
 .plan-scroll pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; color: var(--soft); }
 #plan-credits { margin-top: 18px; }
 dialog > .actions { margin: 0; padding: 14px 28px; border-top: 1px solid var(--line); background: var(--surface); }
+
+.plan-scroll .plan-apps { list-style: none; padding: 0; margin-top: 16px; }
+.plan-apps li { border-left: 5px solid var(--c); padding: 6px 12px; margin-bottom: 6px; background: var(--surface); }
+.plan-apps small, .plan-apps span { display: block; }
+.plan-apps small { color: var(--soft); }
+#plan-sure { margin-top: 20px; font-weight: 600; }
 
 .about { max-width: 800px; }
 .about h3 { margin: 28px 0 6px; }

@@ -96,8 +96,9 @@
 
   <section id="view-backups" aria-labelledby="backups-title" hidden>
     <h2 id="backups-title">Backups</h2>
-    <p class="lead">Before every change, the app saves the home screen exactly as it was. Putting one back makes a new backup first, so you can undo that too.</p>
+    <p class="lead">Before every change, the app saves how things were: the home screen, or which apps were on. Putting one back makes a new backup first, so you can undo that too.</p>
     <div class="status" id="backups-status" role="status" aria-live="polite"></div>
+    <div id="records"></div>
     <ul id="points" class="points"></ul>
     <p id="backups-folder" class="note"></p>
     <p class="note">The order you arranged on the TV and choices made in the launcher's own settings live inside the launcher. No app can read them, so they aren't in the backups.</p>
@@ -129,13 +130,20 @@
         </select>
         <span id="shown" role="status" aria-live="polite"></span>
       </div>
+      <p class="suggest"><button type="button" id="suggest"></button> <span id="suggest-help"></span></p>
       <ul id="list" class="list"></ul>
+      <div id="picked" class="picked" role="group" aria-label="Selected apps" hidden>
+        <span id="picked-count" role="status" aria-live="polite"></span>
+        <button type="button" class="primary" id="turn-off"></button>
+        <button type="button" class="primary" id="turn-on"></button>
+        <button type="button" id="clear">Clear selection</button>
+      </div>
     </div>
   </section>
 
   <section id="view-about" class="about" aria-labelledby="about-title" hidden>
     <h2 id="about-title">About</h2>
-    <p>Version <span id="version"></span>. It can change the home screen, with a backup every time. It can't turn off or remove apps yet.</p>
+    <p>Version <span id="version"></span>. It can change the home screen and turn apps off, with a backup every time.</p>
     <h3>Where the information comes from</h3>
     <p>App descriptions and groups are this project's own first draft, written with AI help and not yet checked line by line. List counts come from <button type="button" class="text" data-link="cleanyourtv">cleanyourtv</button> by Gathin and its contributors, used under the MIT licence. All the home screens, and the code that restarts the home screen, come from cleanyourtv too. Each look shows its picture credits before you use it.</p>
     <p>The heading typeface is Outfit, by the Outfit Project Authors, under the SIL Open Font License.</p>
@@ -152,13 +160,15 @@
     <h2 id="plan-title"></h2>
     <div class="plan-look"><img id="plan-image" alt="" hidden><p id="plan-description"></p></div>
     <div id="plan-details">
-      <h3>What changes</h3>
+      <ul id="plan-apps" class="plan-apps"></ul>
+      <h3 id="plan-heading">What changes</h3>
       <p id="plan-pictures"></p>
       <table id="plan-settings"><thead><tr><th scope="col">Setting</th><th scope="col">Now</th><th scope="col">After</th></tr></thead><tbody></tbody></table>
       <h3>Before you continue</h3>
       <ul id="plan-notes"></ul>
       <details id="plan-credits"><summary>Picture credits</summary><pre></pre></details>
     </div>
+    <label class="tick" id="plan-sure" hidden><input type="checkbox" id="sure"> <span>I understand this deletes the app and can't be undone.</span></label>
     <div id="plan-status" class="status" role="status" aria-live="polite"></div>
   </div>
   <div class="actions"><button type="button" class="primary" id="plan-apply"></button> <button type="button" id="plan-close">Cancel</button></div>

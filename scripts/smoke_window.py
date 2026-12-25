@@ -31,6 +31,7 @@ socket.socket.listen = record_listen
 
 import webview  # noqa: E402
 
+from tvmanager import appchanges  # noqa: E402
 from tvmanager.api import Api  # noqa: E402
 from tvmanager.app import create_window  # noqa: E402
 from tvmanager.device import Query  # noqa: E402
@@ -130,6 +131,30 @@ def drive(window):
         check(window, "document.querySelectorAll('#list .swatch:not([data-group=junk])').length", 0)
         window.evaluate_js("document.querySelector('#list details').open = true")
         snapshot(window, "junk")
+        window.evaluate_js("document.getElementById('suggest').click()")
+        check(window, "document.querySelectorAll('#list input:checked').length > 3", True)
+        check(window, "document.querySelectorAll('#list input:not(:checked)').length", 0)
+        snapshot(window, "suggested")
+        window.evaluate_js("document.getElementById('turn-off').click()")
+        until(
+            window,
+            "document.querySelectorAll('#plan-apps li').length > 3 && !document.getElementById('plan-apply').hidden",
+        )
+        snapshot(window, "apps-plan")
+        window.evaluate_js("document.getElementById('plan-apply').click()")
+        until(window, "document.getElementById('plan-status').textContent.startsWith('Done.')", 40)
+        until(window, "document.getElementById('suggest').hidden")
+        window.evaluate_js("document.getElementById('plan-close').click()")
+        window.evaluate_js("document.querySelector('.bars [data-group=protected]').click()")
+        check(window, "document.querySelectorAll('#list input').length", 0)
+        window.evaluate_js("document.querySelector('.bars [data-group=app]').click()")
+        window.evaluate_js("document.querySelector('[aria-label=\"Uninstall com.example.weather\"]').click()")
+        until(window, "!document.getElementById('plan-sure').hidden")
+        check(window, "document.getElementById('plan-apply').disabled", True)
+        window.evaluate_js("document.getElementById('sure').click()")
+        check(window, "document.getElementById('plan-apply').disabled", False)
+        snapshot(window, "uninstall")
+        window.evaluate_js("document.getElementById('plan-close').click()")
         window.evaluate_js("var s=document.getElementById('search'); s.value='zzz'; s.oninput()")
         check(window, "document.getElementById('shown').textContent", "0 apps")
         check(window, "document.fonts.check('16px Outfit')", True)
@@ -155,6 +180,7 @@ def hostile_tv(*_args):
     return SimulatedTransport(answers() | {Query.MODEL: HOSTILE})
 
 
+appchanges.RECORDS = Path(os.environ["TVMANAGER_HOME"]) / "none"  # never read this computer's real records
 window = create_window(Api(transport=hostile_tv))
 webview.start(drive, window, private_mode=True)
 if listening:

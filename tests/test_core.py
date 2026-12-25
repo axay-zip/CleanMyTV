@@ -66,7 +66,9 @@ def test_only_one_place_in_the_code_talks_to_the_tv():
     for call in ("_device.shell(", "_device.exec_out("):
         assert source.count(call) == 1
     for path in (ROOT / "src/tvmanager").glob("*.py"):
-        assert path.name in ("tvfiles.py", "device.py") or not re.search(r"\bChange\(", path.read_text("utf-8")), path
+        assert path.name in ("tvfiles.py", "appchanges.py", "device.py") or not re.search(
+            r"\bChange\(", path.read_text("utf-8")
+        ), path
     for call in ("_device.push(", ".reboot(", ".root(", "streaming_shell(", "subprocess", "os.system"):
         assert call not in source
 

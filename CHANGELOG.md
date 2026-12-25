@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). The number lives in `src/tvmanager/__init__.py`.
 
+## 0.3.0 (unreleased)
+
+- Turn apps off and on, one or many at a time, with a review of what stops working.
+- Uninstall apps that were installed later, one at a time.
+- Checks the TV after every change and puts the apps back if something it relies on stopped.
+- An interrupted change can be finished, undone or kept.
+- Imports recovery records made by cleanyourtv's scripts.
+
 ## 0.2.0 (unreleased)
 
 - Gallery of cleanyourtv's 35 home screens, with a preview of every setting that will change.

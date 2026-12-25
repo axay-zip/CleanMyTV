@@ -68,12 +68,13 @@ class SimulatedTransport:
     """`before` lets a test break something: it runs ahead of every command, send and read."""
 
     def __init__(self, replies: dict[Query, str] | None = None, before=None):
-        self.replies = answers() if replies is None else replies
+        self.replies = answers() if replies is None else dict(replies)
         self.before = before or (lambda _what: None)
         self.sent: list[str] = []
         self.theme: dict[str, bytes] = {"config.json": b'{"rows_below_dock": 1}\n'}
         self.staged: dict[str, bytes] = {}
         self.restarts = 0
+        self.refuses: set[str] = set()  # apps it will not change
 
     def shell(self, command: str) -> str:
         self.sent.append(command)
@@ -97,6 +98,10 @@ class SimulatedTransport:
         return f"{LAUNCHER}/.MainActivity" if "resolve-activity" in command else "null"
 
     def _change(self, command: str) -> str | None:
+        if command.startswith("am start "):
+            return ""
+        if found := re.match(r"pm (disable-user --user 0|enable|uninstall) (\S+) ", command):
+            return self._change_app(found[1], found[2])
         if command.startswith(f"rm -rf {STAGE_DIR}"):
             self.staged = {}
             return ""
@@ -109,6 +114,18 @@ class SimulatedTransport:
                 self.theme[name] = self.staged[number]
             return ""
         return None
+
+    def _change_app(self, verb: str, package: str) -> str:
+        if package in self.refuses:
+            return "Error: java.lang.SecurityException: Cannot disable a protected package"
+        off = [p for p in self.replies[Query.DISABLED].replace("package:", "").split() if p != package]
+        if verb == "uninstall":
+            added = self.replies[Query.ADDED].replace("package:", "").split()
+            self.replies[Query.ADDED] = _listing(p for p in added if p != package)
+        elif verb != "enable":
+            off.append(package)
+        self.replies[Query.DISABLED] = _listing(off)
+        return "Success"
 
     def read(self, path: str) -> bytes:
         self.before(f"read {path}")

@@ -2,9 +2,9 @@
 
 Change the look of your own Android TV or Google TV without losing your layout, and see what every app on it does.
 
-Version 0.2.0 can change the home screen on TVs that already use the
-[cleanyourtv](https://github.com/Gathin23/cleanyourtv) launcher. It can't install that launcher or turn apps off yet:
-see [the plan](docs/plan.md).
+Version 0.3.0 can turn apps off on any Android TV it can connect to. It can change the home screen on TVs that already
+use the [cleanyourtv](https://github.com/Gathin23/cleanyourtv) launcher, but can't install that launcher yet: see
+[the plan](docs/plan.md).
 
 ## What it does
 
@@ -12,6 +12,10 @@ see [the plan](docs/plan.md).
 - Shows cleanyourtv's 35 home screens. Pick one, see exactly what will change, then use it.
 - Keeps your dock, hidden apps, columns, rows and clock with every look, and lets you edit them.
 - Backs up the home screen before every change and checks the backup. If a change fails, it puts the old one back.
+- Turns apps off and on again. "Select suggested" ticks the likely junk, and you review it before anything happens.
+  Afterwards the app checks that Home opens and that HDMI, the keyboard and the rest still work. If not, it undoes it.
+- Uninstalls apps that were added later. This is the only thing that can't be undone, so it asks twice.
+- Imports the record that cleanyourtv's own clean-up scripts leave on your computer, so you can undo that too.
 - Sorts every app into Protected, Has a job, Your apps, Likely junk or Unknown, and says why.
 - Asks the TV which home screen, keyboard, web engine and HDMI service it is using, and locks those. If the TV
   doesn't answer, everything that might be the answer is locked.

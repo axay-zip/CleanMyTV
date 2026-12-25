@@ -135,7 +135,7 @@ def test_theme_layout_then_undo_brings_back_the_exact_files(bench):
     assert layout.from_config(bench.config()) == MINE
     assert sum(name.startswith("wallpapers/") for name in bench.sim.theme) == 11
     home = bench.api.home()
-    assert home["current"] == "aerial" and home["layout"] == MINE and home["unfinished"] == ""
+    assert home["current"] == "aerial" and home["layout"] == MINE and home["unfinished"] is None
     assert bench.use(bench.api.preview_theme("minimal", True))["ok"]
     assert not any(name.startswith("wallpapers/") for name in bench.sim.theme)
 
@@ -271,7 +271,7 @@ def test_a_failure_during_the_swap_is_undone(bench, step):
     assert result["code"] == "change" and "put back" in result["message"]
     assert bench.without_revision() == before
     home = bench.api.home()
-    assert home["points"][0]["status"] == "reverted" and home["unfinished"] == ""
+    assert home["points"][0]["status"] == "reverted" and home["unfinished"] is None
     assert home["layout"] == layout.from_config(json.loads(before["config.json"]))
 
 
@@ -303,10 +303,10 @@ def test_a_lost_tv_is_remembered_and_can_be_put_back_later(bench):
     assert bench.without_revision() != before
     bench.fault = lambda _what: None
     bench.api.connect("192.168.1.50")
-    unfinished = bench.api.home()["unfinished"]
+    unfinished = bench.api.home()["unfinished"]["id"]
     assert unfinished and bench.use(bench.api.preview_undo(unfinished))["ok"]
     assert bench.without_revision() == before
-    assert bench.api.home()["unfinished"] == ""
+    assert bench.api.home()["unfinished"] is None
 
 
 # ---- backups -------------------------------------------------------------------------------------

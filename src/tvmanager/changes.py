@@ -232,15 +232,15 @@ def _swap(tv: Tv, prepared: tuple[Change, dict[str, str]]) -> None:
     tv.restart_home()
 
 
-def _check_home(tv: Tv, pause: Callable[[float], None]) -> None:
-    """Home must still be the launcher, stay running, and be on screen if the TV is awake."""
+def check_home(tv: Tv, pause: Callable[[float], None], home: str = LAUNCHER) -> None:
+    """Home must still be the same app, stay running, and be on screen if the TV is awake."""
     steady, seen = 0, None
     for _ in range(12):
         pause(1.5)
         try:
-            process = tv.ask(Query.LAUNCHER_PROCESS)
+            process = tv.ask(Query.LAUNCHER_PROCESS) if home == LAUNCHER else "unknown"
             asleep = "Awake" not in tv.ask(Query.AWAKE)
-            shown = asleep or LAUNCHER in tv.ask(Query.FOCUS)
+            shown = asleep or f" {home}/" in tv.ask(Query.FOCUS)
         except QueryError:
             process, shown = None, False
         steady = steady + 1 if process and process == seen and shown else 0
@@ -249,7 +249,7 @@ def _check_home(tv: Tv, pause: Callable[[float], None]) -> None:
             break
     else:
         raise QueryError("The home screen did not open properly.")
-    if LAUNCHER not in _components(tv.ask(Query.HOME)):
+    if home not in _components(tv.ask(Query.HOME)):
         raise QueryError("The TV's home screen changed to another app.")
 
 
@@ -279,7 +279,7 @@ def apply(
         say("applying")
         _swap(tv, prepared)
         say("checking")
-        _check_home(tv, pause)
+        check_home(tv, pause)
     except Exception as error:  # noqa: BLE001  whatever went wrong, the old home screen has to come back
         say("undoing")
         _roll_back(tv, point, state.sdk, error, pause)
@@ -297,7 +297,7 @@ def _roll_back(tv: Tv, point: backup.Point, sdk: int, error: Exception, pause: C
     try:
         before = {name: data for name, data in point.read().items() if name != "theme_revision"}
         _swap(tv, _prepare(tv, before, sdk))
-        _check_home(tv, pause)
+        check_home(tv, pause)
     except Exception as second:
         raise ChangeError(
             f"{error} It could not be put back either: {second} Reconnect, then use Put it back under Backups.",

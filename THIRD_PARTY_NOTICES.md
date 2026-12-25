@@ -15,6 +15,7 @@ TV maker it names. Product names belong to their owners.
 - The way files are sent and put in place follows its `tools/b64push.py` and `tools/theme.sh`.
 - The home screens in the gallery are read from its `themes/` folder. Their wallpapers have their own authors and
   licences, listed in each theme's `CREDITS.md` and shown in the app. Not all of them are MIT.
+- Apps are turned off and on with the commands its clean-up tools use, and its recovery records can be imported.
 - The setup and connection help is based on its README and troubleshooting guide.
 
 ```

@@ -1,5 +1,6 @@
 """Restore points: what the TV was like before each change, kept on this computer as ordinary files."""
 
+import contextlib
 import json
 import os
 import re
@@ -12,10 +13,12 @@ from tvmanager import layout as layouts
 from tvmanager import tvfiles
 from tvmanager.device import LAUNCHER, THEME_DIR, Query, QueryError, Tv
 from tvmanager.packages import parse_packages
+from tvmanager.safety import PACKAGE
 from tvmanager.storage import FORMAT, StorageError, write_private
 
 KEEP = 30
 APPLYING, DONE, REVERTED = "applying", "done", "reverted"
+HOME, APPS = "home", "apps"
 _ID = re.compile(r"[0-9]{8}-[0-9]{6}(-[0-9]{1,3})?")
 
 _HOW_TO_UNDO = f"""\
@@ -36,12 +39,26 @@ On Android 11 or later the launcher may not be able to open files pushed this wa
 plain afterwards, use cleanyourtv's tools/theme.sh to choose a theme again.
 """
 
+_HOW_TO_UNDO_APPS = """\
+How to put these apps back without TV Home Manager
+==================================================
+
+You need Google's adb (https://developer.android.com/tools/releases/platform-tools), and debugging switched
+on in the TV's Developer options. Use your TV's address:
+
+    adb connect 192.168.1.50
+"""
+
 
 @dataclass
 class Point:
     id: str
     folder: Path
     data: dict
+
+    @property
+    def kind(self) -> str:
+        return self.data.get("kind", HOME)
 
     @property
     def files(self) -> dict[str, str]:
@@ -78,9 +95,15 @@ def load(root: Path, point_id: str) -> Point:
             raise StorageError("That backup was made by a newer version of this app.")
         if any(not tvfiles.THEME_FILE.fullmatch(name) for name in data["files"]):
             raise StorageError("That backup lists a file that isn't part of a theme.")
-        layouts.validate(data["layout"])
+        if data.get("kind", HOME) == HOME:
+            layouts.validate(data["layout"])
+        elif data["apps"]["action"] not in ("off", "on", "uninstall") or not all(
+            PACKAGE.fullmatch(package) and isinstance(was_on, bool)
+            for package, was_on in data["apps"]["before"].items()
+        ):
+            raise StorageError("That backup lists something that isn't an app.")
         return Point(point_id, folder, data)
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise StorageError(f"The backup could not be read: {folder}") from error
 
 
@@ -100,6 +123,61 @@ def _saved_copies(points: list[Point]) -> dict[str, Path]:
     return {checksum: point.folder / "files" / name for point in points for name, checksum in point.files.items()}
 
 
+@contextlib.contextmanager
+def _new_folder(root: Path, now: datetime):
+    """An empty backup folder, removed again if filling it fails."""
+    stamp = now.strftime("%Y%m%d-%H%M%S")
+    parent = root / "backups"
+    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    names = (stamp if n == 0 else f"{stamp}-{n}" for n in range(1000))
+    folder = next(parent / name for name in names if not (parent / name).exists())
+    folder.mkdir(mode=0o700)
+    try:
+        yield folder
+    except BaseException:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+
+
+def create_for_apps(
+    root: Path,
+    reason: str,
+    tv_name: str,
+    action: str,
+    before: dict[str, bool],
+    now: datetime | None = None,
+    source: str = "",
+) -> Point:
+    """Save which of these apps were on. It starts as unfinished until the change is checked."""
+    now = now or datetime.now()
+    with _new_folder(root, now) as folder:
+        point = Point(
+            folder.name,
+            folder,
+            {
+                "format": FORMAT,
+                "kind": APPS,
+                "created": now.isoformat(timespec="seconds"),
+                "reason": reason,
+                "tv": tv_name,
+                "status": APPLYING,
+                "first": bool(source) or not any(p.kind == APPS for p in list_points(root)[0]),
+                "files": {},
+                "apps": {"action": action, "before": before},
+                "source": source,
+            },
+        )
+        verbs = {True: "enable", False: "disable-user --user 0"}
+        commands = "\n".join(f"    adb shell pm {verbs[was_on]} {package}" for package, was_on in before.items())
+        if action == "uninstall":
+            commands = "    An uninstalled app can't be put back this way. Install it again on the TV."
+        (folder / "HOW-TO-UNDO.txt").write_text(_HOW_TO_UNDO_APPS + commands + "\n", "utf-8")
+        _write(point)
+        if load(root, point.id).data != point.data:
+            raise StorageError("The backup could not be read back.")
+    return point
+
+
 def create(root: Path, tv: Tv, reason: str, tv_name: str, layout: dict, now: datetime | None = None) -> Point:
     """Save the TV's state, then read the copy back. Any failure means the change must not start."""
     files = tvfiles.list_files(tv)
@@ -109,14 +187,8 @@ def create(root: Path, tv: Tv, reason: str, tv_name: str, layout: dict, now: dat
     if "android" not in preinstalled:
         raise QueryError("The TV sent an incomplete app list.")
     points, _ = list_points(root)
-    now = now or datetime.now()
-    stamp = now.strftime("%Y%m%d-%H%M%S")
-    parent = root / "backups"
-    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    names = (stamp if n == 0 else f"{stamp}-{n}" for n in range(1000))
-    folder = next(parent / name for name in names if not (parent / name).exists())
-    folder.mkdir(mode=0o700)
-    try:
+    created = now or datetime.now()
+    with _new_folder(root, created) as folder:
         copies = _saved_copies(points)
         for name, checksum in files.items():
             target = folder / "files" / name
@@ -131,11 +203,12 @@ def create(root: Path, tv: Tv, reason: str, tv_name: str, layout: dict, now: dat
             folder,
             {
                 "format": FORMAT,
-                "created": now.isoformat(timespec="seconds"),
+                "kind": HOME,
+                "created": created.isoformat(timespec="seconds"),
                 "reason": reason,
                 "tv": tv_name,
                 "status": DONE,
-                "first": not points,
+                "first": not any(point.kind == HOME for point in points),
                 "files": files,
                 "layout": layout,
                 "home": tv.ask(Query.HOME),
@@ -147,9 +220,6 @@ def create(root: Path, tv: Tv, reason: str, tv_name: str, layout: dict, now: dat
         (folder / "HOW-TO-UNDO.txt").write_text(_HOW_TO_UNDO, "utf-8")
         _write(point)
         load(root, point.id).read()
-    except BaseException:
-        shutil.rmtree(folder, ignore_errors=True)
-        raise
     return point
 
 
@@ -170,15 +240,15 @@ def _link(source: Path, target: Path, data: bytes) -> None:
 
 
 def settle(root: Path) -> None:
-    """The TV now has one complete theme, so nothing is unfinished any more."""
+    """The TV now has one complete theme, so no change of look is unfinished any more."""
     for point in list_points(root)[0]:
-        if point.data["status"] == APPLYING:
+        if point.kind == HOME and point.data["status"] == APPLYING:
             point.mark(DONE)
 
 
 def prune(root: Path) -> None:
-    """Keep the first backup and the newest KEEP."""
+    """Keep the first of each kind, imported ones, anything unfinished, and the newest KEEP."""
     points, _ = list_points(root)
     for point in points[KEEP:]:
-        if not point.data.get("first"):
+        if not point.data.get("first") and point.data["status"] != APPLYING:
             shutil.rmtree(point.folder, ignore_errors=True)
