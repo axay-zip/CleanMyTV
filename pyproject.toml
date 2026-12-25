@@ -30,7 +30,7 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 120
-extend-exclude = ["vendor"]
+extend-exclude = ["vendor", "src/tvmanager/vendored"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "BLE"]

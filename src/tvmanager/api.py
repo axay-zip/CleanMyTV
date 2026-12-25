@@ -3,11 +3,16 @@
 Each returns {"ok": True, ...} or {"ok": False, "code", "message"}, so a failure always reaches the reader.
 """
 
+import base64
+import contextlib
 import functools
 import threading
+import time
 
-from tvmanager import __version__, packages, storage
-from tvmanager.device import AdbTransport, ConnectError, QueryError, Tv, parse_address
+from tvmanager import __version__, backup, changes, packages, storage, themes
+from tvmanager import layout as layouts
+from tvmanager.device import LAUNCHER, AdbTransport, ConnectError, Query, QueryError, Tv, parse_address
+from tvmanager.safety import _components
 from tvmanager.simulator import SimulatedTransport
 
 PAGE_FUNCTIONS = (
@@ -16,6 +21,12 @@ PAGE_FUNCTIONS = (
     "connect",
     "connect_simulated",
     "apps",
+    "home",
+    "theme_image",
+    "preview_theme",
+    "preview_layout",
+    "preview_undo",
+    "apply",
     "disconnect",
     "forget_tv",
     "forget_key",
@@ -36,6 +47,12 @@ def _answer(method):
             return {"ok": False, "code": error.code, "message": str(error)}
         except QueryError as error:
             return {"ok": False, "code": "lost", "message": str(error)}
+        except changes.ChangeError as error:
+            return {"ok": False, "code": "unfinished" if error.undone is None else "change", "message": str(error)}
+        except themes.ThemeError as error:
+            return {"ok": False, "code": "theme", "message": str(error)}
+        except ValueError as error:
+            return {"ok": False, "code": "value", "message": str(error)}
         except storage.StorageError as error:
             return {"ok": False, "code": "storage", "message": str(error)}
         except OSError as error:
@@ -44,12 +61,24 @@ def _answer(method):
     return wrapped
 
 
+def _name(package):
+    return changes.app_name(package)
+
+
+def _describe_point(point):
+    keys = ("created", "reason", "status")
+    return {key: str(point.data[key]) for key in keys} | {"id": point.id, "first": bool(point.data.get("first"))}
+
+
 class Api:
-    def __init__(self, open_link=None, transport=AdbTransport):
+    def __init__(self, open_link=None, transport=AdbTransport, pause=time.sleep):
         self._open_link = open_link
         self._transport = transport
         self._tv: Tv | None = None
         self._info = None
+        self._identity = ""
+        self._plan: changes.Plan | None = None
+        self._pause = pause
         self._phase = "idle"
         self._busy = threading.Lock()
 
@@ -65,9 +94,7 @@ class Api:
     def connect(self, address):
         host, port = parse_address(str(address))
         shown = host if port == 5555 else f"{host}:{port}"
-        if not self._busy.acquire(blocking=False):
-            raise ConnectError("busy", "The app is already connecting to a TV.")
-        try:
+        with self._alone():
             self._phase = "connecting"
             self._close()
 
@@ -85,28 +112,85 @@ class Api:
             except BaseException:
                 tv.close()
                 raise
-            self._tv, self._info = tv, info
+            self._tv, self._info, self._identity = tv, info, identity or f"address-{host}"
             return {"tv": self._describe(shown), "different_tv": before["name"] if changed else ""}
-        finally:
-            self._phase = "idle"
-            self._busy.release()
 
     @_answer
     def connect_simulated(self):
-        self._close()
-        self._tv = Tv(SimulatedTransport())
-        self._info = self._tv.info()
+        with self._alone():
+            self._close()
+            self._tv = Tv(SimulatedTransport())
+            self._info, self._identity = self._tv.info(), "simulated"
         return {"tv": self._describe("simulated"), "different_tv": ""}
 
     @_answer
     def apps(self):
-        if not self._tv:
-            raise ConnectError("not_connected", "Connect to a TV first.")
-        return packages.list_apps(self._tv, self._info.brand)
+        return packages.list_apps(self._connected(), self._info.brand)
+
+    @_answer
+    def home(self):
+        """Everything the Home screens, My layout and Backups pages show."""
+        tv = self._connected()
+        root = self._root()
+        points, damaged = backup.list_points(root)
+        result = {
+            "points": [_describe_point(point) for point in points],
+            "damaged": damaged,
+            "unfinished": next((p.id for p in points if p.data["status"] == backup.APPLYING), ""),
+            "folder": str(root / "backups"),
+        }
+        try:
+            changes.require_launcher(tv)
+        except changes.ChangeError as error:
+            return result | {"unsupported": str(error)}
+        state = changes.read_state(tv)
+        layout = self._layout(state)
+        tiles = _components(tv.ask(Query.TILES)) - {LAUNCHER}
+        choices = sorted(tiles | {*layout["dock_apps"], *layout["hidden_apps"]}, key=lambda p: _name(p).lower())
+        return result | {
+            "unsupported": "",
+            "current": changes.current_theme(state),
+            "themes": [{"id": t.id, "title": t.title, "description": t.description} for t in themes.gallery().values()],
+            "layout": layout,
+            "choices": [{"package": p, "name": _name(p), "here": p in state.enabled} for p in choices],
+        }
+
+    @_answer
+    def theme_image(self, theme_id):
+        return {"image": "data:image/jpeg;base64," + base64.b64encode(themes.screenshot(str(theme_id))).decode()}
+
+    @_answer
+    def preview_theme(self, theme_id, keep_layout):
+        theme = themes.get(str(theme_id))
+        state = self._ready()
+        return self._offer(changes.plan_theme(state, theme, self._layout(state), keep_layout is not False), theme)
+
+    @_answer
+    def preview_layout(self, values):
+        new = layouts.validate(values)
+        return self._offer(changes.plan_layout(self._connected(), self._ready(), new))
+
+    @_answer
+    def preview_undo(self, point_id):
+        point = backup.load(self._root(), str(point_id))
+        return self._offer(changes.plan_undo(self._ready(), point))
+
+    @_answer
+    def apply(self, plan_id):
+        """Do the change that was last previewed. Its id is all the page can choose."""
+        tv = self._connected()
+        with self._alone():
+            plan, self._plan = self._plan, None
+            if not plan or plan.id != plan_id:
+                raise changes.ChangeError("Preview the change again first.")
+            mine = self._layout(changes.read_state(tv))
+            point = changes.apply(tv, self._root(), plan, self._info.name, mine, self._say, self._pause)
+            return {"point": point.id}
 
     @_answer
     def disconnect(self):
-        self._close()
+        with self._alone():
+            self._close()
 
     @_answer
     def forget_tv(self, address):
@@ -115,7 +199,8 @@ class Api:
 
     @_answer
     def forget_key(self):
-        self._close()
+        with self._alone():
+            self._close()
         return {"existed": storage.forget_key()}
 
     @_answer
@@ -123,10 +208,52 @@ class Api:
         if name in LINKS and self._open_link:
             self._open_link(LINKS[name])
 
+    @contextlib.contextmanager
+    def _alone(self):
+        """Connecting, disconnecting and changing the TV never overlap."""
+        if not self._busy.acquire(blocking=False):
+            raise ConnectError("busy", "The app is still working on the last thing you asked for.")
+        try:
+            yield
+        finally:
+            self._phase = "idle"
+            self._busy.release()
+
+    def _say(self, phase):
+        self._phase = phase
+
+    def _connected(self) -> Tv:
+        if not self._tv:
+            raise ConnectError("not_connected", "Connect to a TV first.")
+        return self._tv
+
+    def _ready(self) -> changes.State:
+        changes.require_launcher(self._connected())
+        return changes.read_state(self._tv)
+
+    def _root(self):
+        return storage.data_dir() / "tvs" / self._identity
+
+    def _layout(self, state) -> dict:
+        return layouts.load(self._root()) or layouts.from_config(state.config)
+
+    def _offer(self, plan, theme=None):
+        self._plan = plan
+        return {
+            "plan": plan.id,
+            "title": plan.title,
+            "unchanged": plan.unchanged,
+            "settings": plan.settings,
+            "notes": plan.notes,
+            "pictures": plan.pictures,
+            "description": theme.description if theme else "",
+            "credits": theme.credits if theme else "",
+        }
+
     def _describe(self, address):
         return {"name": self._info.name, "android": self._info.android, "address": address}
 
     def _close(self):
         if self._tv:
             self._tv.close()
-        self._tv = self._info = None
+        self._tv = self._info = self._plan = None

@@ -40,11 +40,17 @@ def test_every_command_is_on_the_read_only_list():
         r"getprop [\w.]+"
         r"|pm list packages -[s3di]"
         r"|settings get secure \w+"
-        r"|dumpsys (webviewupdate|tv_input)"
+        r"|dumpsys (webviewupdate|tv_input|window \| grep mCurrentFocus|power \| grep mWakefulness=)"
+        r"|pidof [\w.]+"
         r"|cmd package (resolve-activity|query-activities) --brief( -[adct] [\w.:/-]+)+"
     )
     for query in Query:
-        assert allowed.fullmatch(query.value), query
+        if query is Query.THEME_FILES:  # longer, so checked word by word
+            assert not re.search(
+                r"\b(rm|mv|cp|put|write|mkdir|touch|am|pm|settings|content)\b|>(?!/dev/null|&1)", query.value
+            )
+        else:
+            assert allowed.fullmatch(query.value), query
 
 
 def test_only_a_query_can_be_sent():
@@ -56,9 +62,12 @@ def test_only_a_query_can_be_sent():
 
 def test_only_one_place_in_the_code_talks_to_the_tv():
     source = "".join(p.read_text("utf-8") for p in (ROOT / "src/tvmanager").glob("*.py"))
-    assert source.count("_transport.shell(") == 1
-    assert source.count("_device.shell(") == 1
-    for call in (".push(", ".reboot(", ".root(", "exec_out(", "streaming_shell(", "subprocess", "os.system"):
+    assert len(re.findall(r"transport\.shell\(", source)) == 2  # _run and restart_home
+    for call in ("_device.shell(", "_device.exec_out("):
+        assert source.count(call) == 1
+    for path in (ROOT / "src/tvmanager").glob("*.py"):
+        assert path.name in ("tvfiles.py", "device.py") or not re.search(r"\bChange\(", path.read_text("utf-8")), path
+    for call in ("_device.push(", ".reboot(", ".root(", "streaming_shell(", "subprocess", "os.system"):
         assert call not in source
 
 

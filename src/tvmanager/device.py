@@ -1,9 +1,11 @@
-"""Connecting to a TV and asking it questions.
+"""Connecting to a TV, asking it questions and sending it changes.
 
-This version can only read. Every command the app is able to send is a constant in Query, and Tv.ask
-takes a Query rather than text, so nothing from the screen, a file or the TV can become a command.
+Questions are constants in Query and cannot change anything. Changes are Change objects, which only
+tvfiles.py makes, from fixed templates and checked names. Neither Tv.ask nor Tv.change takes text, so
+nothing from the screen, a file or the TV can become a command.
 """
 
+import base64
 import contextlib
 import errno
 import ipaddress
@@ -14,10 +16,29 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Protocol
 
+from tvmanager.vendored import theme_restart
+
 DEFAULT_PORT = 5555
+LAUNCHER = "com.gathin.tvhome"
+THEME_DIR = f"/sdcard/Android/data/{LAUNCHER}/files"
+_PIECE = 24 * 1024
+STAGE_DIR = "/data/local/tmp/tvhm"
+STAGED_FILE = re.compile(re.escape(STAGE_DIR) + r"/[0-9]{1,3}")
+THEME_FILE = re.compile(
+    r"config\.json|wallpaper\.jpg|theme_revision|wallpapers/captions\.txt"
+    r"|wallpapers/(?!\.)[A-Za-z0-9_.-]{1,120}\.(?:[jJ][pP][eE]?[gG]|[pP][nN][gG]|[wW][eE][bB][pP])"
+)
 _HOME = "-a android.intent.action.MAIN -c android.intent.category.HOME"
 _APK = "-a android.intent.action.VIEW -d content://a -t application/vnd.android.package-archive"
+_TILES = "-a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER"
 _CHANNEL = "-a android.intent.action.VIEW -d content://android.media.tv/channel -t vnd.android.cursor.item/channel"
+
+# Name and checksum of every theme file, or one word saying why there is no list.
+_THEME_FILES = (
+    f"if [ ! -d {THEME_DIR} ]; then echo absent; elif ! ls {THEME_DIR} >/dev/null 2>&1; then echo locked; "
+    f"else cd {THEME_DIR}; for f in config.json wallpaper.jpg theme_revision wallpapers/*; do "
+    'if [ -f "$f" ]; then md5sum "$f" || exit 1; fi; done; echo end; fi'
+)
 
 
 class Query(Enum):
@@ -38,6 +59,19 @@ class Query(Enum):
     ACCESSIBILITY = "settings get secure enabled_accessibility_services"
     WEBVIEW = "dumpsys webviewupdate"
     TV_INPUTS = "dumpsys tv_input"
+    SDK = "getprop ro.build.version.sdk"
+    TILES = f"cmd package query-activities --brief {_TILES}"
+    THEME_FILES = _THEME_FILES
+    FOCUS = "dumpsys window | grep mCurrentFocus"
+    AWAKE = "dumpsys power | grep mWakefulness="
+    LAUNCHER_PROCESS = f"pidof {LAUNCHER}"
+
+
+@dataclass(frozen=True)
+class Change:
+    """One command that changes the TV. Only tvfiles.py makes these."""
+
+    command: str
 
 
 class ConnectError(Exception):
@@ -54,6 +88,10 @@ class QueryError(Exception):
 
 class Transport(Protocol):
     def shell(self, command: str) -> str: ...
+
+    def read(self, path: str) -> bytes: ...
+
+    def send(self, data: bytes, path: str) -> None: ...
 
     def close(self) -> None: ...
 
@@ -124,6 +162,20 @@ class AdbTransport:
         output = self._device.shell(command, transport_timeout_s=20, read_timeout_s=20, timeout_s=40, decode=False)
         return output.decode("utf-8", errors="replace")
 
+    def read(self, path: str) -> bytes:
+        # The exec service sends bytes untouched, which the shell service does not promise.
+        return self._device.exec_out(
+            f"cat {path}", transport_timeout_s=20, read_timeout_s=20, timeout_s=90, decode=False
+        )
+
+    def send(self, data: bytes, path: str) -> None:
+        # adb-shell's own push sometimes hangs on pictures. Small pieces through the shell don't, and 24 KB
+        # keeps each command short enough for every TV (both from cleanyourtv's tools/b64push.py, MIT).
+        # The caller compares checksums afterwards, so a lost piece is noticed.
+        self.shell(f": > {path}")
+        for start in range(0, len(data), _PIECE):
+            self.shell(f"echo {base64.b64encode(data[start : start + _PIECE]).decode()} | base64 -d >> {path}")
+
     def close(self) -> None:
         # Closing a connection that is already dead has nothing useful to report.
         with contextlib.suppress(Exception):
@@ -150,6 +202,14 @@ class TvInfo:
 _DONE = "tvhm-done:"
 
 
+@contextlib.contextmanager
+def _reporting_loss():
+    try:
+        yield
+    except Exception as error:
+        raise QueryError(f"The TV stopped answering ({type(error).__name__}).") from error
+
+
 class Tv:
     def __init__(self, transport: Transport):
         self._transport = transport
@@ -158,17 +218,48 @@ class Tv:
     def ask(self, query: Query) -> str:
         """The TV's answer. The marker proves it arrived whole and says whether the command worked."""
         if not isinstance(query, Query):
-            raise TypeError("only a Query can be sent to the TV")
+            raise TypeError("only a Query can be asked")
+        return self._run(query.value, f"answer {query.name}")
+
+    def change(self, change: Change) -> str:
+        if not isinstance(change, Change):
+            raise TypeError("only a Change can be sent")
+        return self._run(change.command, "make the change")
+
+    def read_theme_file(self, name: str) -> bytes:
+        if not THEME_FILE.fullmatch(name):
+            raise ValueError("not a theme file name")
+        with self._lock, _reporting_loss():
+            return self._transport.read(f"{THEME_DIR}/{name}")
+
+    def send_staged(self, data: bytes, path: str) -> None:
+        if not STAGED_FILE.fullmatch(path):
+            raise ValueError("not a staging path")
+        with self._lock, _reporting_loss():
+            self._transport.send(data, path)
+
+    def restart_home(self) -> None:
+        """cleanyourtv's own restart, which also brings its remote-button helpers back."""
+        transport = self._transport
+
+        class Shell:
+            def shell(self, command, read_timeout_s):  # the one call theme_restart makes on a device
+                return transport.shell(command)
+
         with self._lock:
             try:
-                output = self._transport.shell(f"{query.value}; echo {_DONE}$?")
+                theme_restart.restart(Shell())
             except Exception as error:
-                raise QueryError(f"The TV stopped answering ({type(error).__name__}).") from error
+                raise QueryError(f"The home screen did not restart ({error}).") from error
+
+    def _run(self, command: str, what: str) -> str:
+        with self._lock, _reporting_loss():
+            output = self._transport.shell(f"{command}; echo {_DONE}$?")
         body, marker, status = output.replace("\r", "").rpartition(_DONE)
         if not marker:
             raise QueryError("The TV's answer was cut short.")
         if status.strip() != "0":
-            raise QueryError(f"The TV could not answer {query.name}.")
+            raise QueryError(f"The TV could not {what}.")
         return body.strip()
 
     def info(self) -> TvInfo:

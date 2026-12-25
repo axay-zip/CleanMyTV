@@ -11,6 +11,10 @@ TV maker it names. Product names belong to their owners.
 
 - `src/tvmanager/data/evidence.json` is counted from its `examples/` device lists and quotes their notes.
 - The fixed protected list in `src/tvmanager/safety.py` comes from its `tools/recovery.py`.
+- `src/tvmanager/vendored/theme_restart.py` is an unchanged copy of its `tools/theme_restart.py`.
+- The way files are sent and put in place follows its `tools/b64push.py` and `tools/theme.sh`.
+- The home screens in the gallery are read from its `themes/` folder. Their wallpapers have their own authors and
+  licences, listed in each theme's `CREDITS.md` and shown in the app. Not all of them are MIT.
 - The setup and connection help is based on its README and troubleshooting guide.
 
 ```

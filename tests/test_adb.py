@@ -1,5 +1,7 @@
 """The real connection code against a small stand-in that speaks the ADB protocol on this computer."""
 
+import base64
+import re
 import socket
 import struct
 import threading
@@ -105,3 +107,13 @@ def test_a_failed_command_is_an_error():
     fake = FakeTv(knows_key=True, reply=b"not found\r\ntvhm-done:127\r\n")
     with pytest.raises(QueryError):
         Tv(AdbTransport("127.0.0.1", fake.port, storage.load_signer())).ask(Query.HOME)
+
+
+def test_files_are_sent_whole_in_short_commands():
+    fake, data = FakeTv(knows_key=True, reply=b""), bytes(range(256)) * 300
+    Tv(AdbTransport("127.0.0.1", fake.port, storage.load_signer())).send_staged(data, "/data/local/tmp/tvhm/0")
+    start, *pieces = fake.commands
+    assert start == "shell:: > /data/local/tmp/tvhm/0"
+    sent = [re.fullmatch(r"shell:echo (\S+) \| base64 -d >> /data/local/tmp/tvhm/0", piece)[1] for piece in pieces]
+    assert b"".join(base64.b64decode(piece) for piece in sent) == data
+    assert max(map(len, pieces)) < 34_000

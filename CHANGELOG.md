@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). The number lives in `src/tvmanager/__init__.py`.
 
+## 0.2.0 (unreleased)
+
+- Gallery of cleanyourtv's 35 home screens, with a preview of every setting that will change.
+- Your layout (dock, hidden apps, columns, rows, clock) is kept with every look and can be edited.
+- A checked backup before every change, one-click undo, and automatic undo when a change fails.
+- A change cut off by a lost connection is noticed the next time you connect.
+
 ## 0.1.0 (unreleased)
 
 - Connect to a TV by address, with setup steps and specific help when it fails.

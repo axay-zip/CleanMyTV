@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- pywebview needs 'unsafe-eval' to build its functions. The nonce still stops any script but ours, and ours never evaluates text. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-NONCE' 'unsafe-eval'; style-src 'nonce-NONCE'; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-NONCE' 'unsafe-eval'; style-src 'nonce-NONCE'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TV Home Manager</title>
 <style nonce="NONCE">/*STYLE*/</style>
@@ -13,6 +13,9 @@
   <h1>TV Home Manager</h1>
   <nav aria-label="Sections">
     <button type="button" data-view="connect">Connect</button>
+    <button type="button" data-view="home">Home screens</button>
+    <button type="button" data-view="layout">My layout</button>
+    <button type="button" data-view="backups">Backups</button>
     <button type="button" data-view="apps">Apps</button>
     <button type="button" data-view="about">About</button>
   </nav>
@@ -54,6 +57,52 @@
     </aside>
   </section>
 
+  <section id="view-home" aria-labelledby="home-title" hidden>
+    <h2 id="home-title">Home screens</h2>
+    <p class="lead">Choose a look for your TV. You see exactly what will change before anything happens.</p>
+    <div class="status" id="home-status" role="status" aria-live="polite"></div>
+    <div id="home-body" hidden>
+      <label class="tick"><input type="checkbox" id="keep" checked> <span>Keep my layout <small>Your dock, hidden apps, columns, rows and clock stay the same with every look.</small></span></label>
+      <ul id="gallery" class="gallery"></ul>
+    </div>
+  </section>
+
+  <section id="view-layout" aria-labelledby="layout-title" hidden>
+    <h2 id="layout-title">My layout</h2>
+    <p class="lead">These choices belong to you, not to a look. They are saved on this computer and used with every home screen.</p>
+    <div class="status" id="layout-status" role="status" aria-live="polite"></div>
+    <form id="layout-form" hidden>
+      <div class="dock-stage">
+        <h3 id="dock-title">Dock</h3>
+        <ol id="dock" class="dock" aria-labelledby="dock-title"></ol>
+        <p id="dock-help"></p>
+      </div>
+      <div class="layout-choices">
+        <label for="columns">Apps in each row</label>
+        <input id="columns" type="number" min="1" max="8" required>
+        <label for="rows">Rows showing under the dock</label>
+        <input id="rows" type="number" min="0" max="3" required>
+        <label for="clock">Clock</label>
+        <select id="clock"><option value="system">Same as the TV</option><option value="12">12-hour</option><option value="24">24-hour</option></select>
+        <span></span>
+        <label class="tick"><input type="checkbox" id="fill"> <span>Fill empty dock places with other apps</span></label>
+      </div>
+      <h3>Apps on the home screen</h3>
+      <p>Hidden apps stay installed and keep working. They only leave the home screen.</p>
+      <ul id="choices" class="choices"></ul>
+      <div class="actions"><button type="submit" class="primary">Preview changes</button> <button type="button" id="layout-reset">Discard edits</button></div>
+    </form>
+  </section>
+
+  <section id="view-backups" aria-labelledby="backups-title" hidden>
+    <h2 id="backups-title">Backups</h2>
+    <p class="lead">Before every change, the app saves the home screen exactly as it was. Putting one back makes a new backup first, so you can undo that too.</p>
+    <div class="status" id="backups-status" role="status" aria-live="polite"></div>
+    <ul id="points" class="points"></ul>
+    <p id="backups-folder" class="note"></p>
+    <p class="note">The order you arranged on the TV and choices made in the launcher's own settings live inside the launcher. No app can read them, so they aren't in the backups.</p>
+  </section>
+
   <section id="view-apps" aria-labelledby="apps-title" hidden>
     <div class="apps-head">
       <div>
@@ -86,9 +135,9 @@
 
   <section id="view-about" class="about" aria-labelledby="about-title" hidden>
     <h2 id="about-title">About</h2>
-    <p>Version <span id="version"></span>. This version only looks: it has no way to change anything on your TV.</p>
+    <p>Version <span id="version"></span>. It can change the home screen, with a backup every time. It can't turn off or remove apps yet.</p>
     <h3>Where the information comes from</h3>
-    <p>App descriptions and groups are this project's own first draft, written with AI help and not yet checked line by line. List counts come from <button type="button" class="text" data-link="cleanyourtv">cleanyourtv</button> by Gathin and its contributors, used under the MIT licence.</p>
+    <p>App descriptions and groups are this project's own first draft, written with AI help and not yet checked line by line. List counts come from <button type="button" class="text" data-link="cleanyourtv">cleanyourtv</button> by Gathin and its contributors, used under the MIT licence. All the home screens, and the code that restarts the home screen, come from cleanyourtv too. Each look shows its picture credits before you use it.</p>
     <p>The heading typeface is Outfit, by the Outfit Project Authors, under the SIL Open Font License.</p>
     <p>This is an independent project. It isn't made or endorsed by cleanyourtv, Google, TCL or any app or TV maker named here.</p>
     <h3>This computer's key</h3>
@@ -97,6 +146,23 @@
     <p id="key-status" role="status" aria-live="polite"></p>
   </section>
 </main>
+
+<dialog id="plan" aria-labelledby="plan-title">
+  <div class="plan-scroll">
+    <h2 id="plan-title"></h2>
+    <div class="plan-look"><img id="plan-image" alt="" hidden><p id="plan-description"></p></div>
+    <div id="plan-details">
+      <h3>What changes</h3>
+      <p id="plan-pictures"></p>
+      <table id="plan-settings"><thead><tr><th scope="col">Setting</th><th scope="col">Now</th><th scope="col">After</th></tr></thead><tbody></tbody></table>
+      <h3>Before you continue</h3>
+      <ul id="plan-notes"></ul>
+      <details id="plan-credits"><summary>Picture credits</summary><pre></pre></details>
+    </div>
+    <div id="plan-status" class="status" role="status" aria-live="polite"></div>
+  </div>
+  <div class="actions"><button type="button" class="primary" id="plan-apply"></button> <button type="button" id="plan-close">Cancel</button></div>
+</dialog>
 <script nonce="NONCE">/*SCRIPT*/</script>
 </body>
 </html>

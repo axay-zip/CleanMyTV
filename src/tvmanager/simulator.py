@@ -1,6 +1,9 @@
-"""A made-up TV for trying the app and for tests. It answers the same questions as a real one."""
+"""A made-up TV for trying the app and for tests. It answers the same questions and keeps theme files."""
 
-from tvmanager.device import _DONE, Query
+import hashlib
+import re
+
+from tvmanager.device import _DONE, LAUNCHER, STAGE_DIR, THEME_DIR, Query
 
 PREINSTALLED = """android com.android.systemui com.android.shell com.android.tv.settings com.android.providers.settings
 com.android.providers.media com.android.providers.tv com.android.bluetooth com.android.vending com.google.android.gms
@@ -14,6 +17,15 @@ com.tcl.tcl_bt_rcu_service com.tcl.inputmethod.international com.tcl.versionUpda
 com.tcl.bootadservice com.tcl.ui_mediaCenter com.tcl.miracast android.autoinstalls.config.tcl.device
 com.example.panelcalibration com.example.regionservice""".split()
 ADDED = ["com.gathin.tvhome", "org.videolan.vlc", "com.spotify.tv.android", "com.example.weather"]
+TILES = [
+    "com.netflix.ninja",
+    "com.google.android.youtube.tv",
+    "org.videolan.vlc",
+    "com.spotify.tv.android",
+    "com.example.weather",
+    "com.tcl.tv",
+    "com.tcl.ui_mediaCenter",
+]
 DISABLED = ["com.google.android.tvlauncher", "com.tcl.bi", "com.tcl.bootadservice"]
 
 
@@ -42,22 +54,69 @@ def answers() -> dict[Query, str]:
         Query.ACCESSIBILITY: "null",
         Query.WEBVIEW: "Current WebView Update Service state\n"
         "  Current WebView package (name, version): (com.google.android.webview, 90.0.4430.91)",
+        Query.SDK: "28",
+        Query.TILES: "\n".join(f"  {name}/.MainActivity" for name in (LAUNCHER, *TILES)),
+        Query.FOCUS: f"  mCurrentFocus=Window{{1 u0 {LAUNCHER}/{LAUNCHER}.MainActivity}}",
+        Query.AWAKE: "  mWakefulness=Awake",
+        Query.LAUNCHER_PROCESS: "4242",
         Query.TV_INPUTS: "  inputMap: inputId -> TvInputState\n"
         "    com.tcl.tvinput/.TvPassThroughService/HW5: TvInputState{}",
     }
 
 
 class SimulatedTransport:
-    def __init__(self, replies: dict[Query, str] | None = None):
+    """`before` lets a test break something: it runs ahead of every command, send and read."""
+
+    def __init__(self, replies: dict[Query, str] | None = None, before=None):
         self.replies = answers() if replies is None else replies
+        self.before = before or (lambda _what: None)
         self.sent: list[str] = []
+        self.theme: dict[str, bytes] = {"config.json": b'{"rows_below_dock": 1}\n'}
+        self.staged: dict[str, bytes] = {}
+        self.restarts = 0
 
     def shell(self, command: str) -> str:
         self.sent.append(command)
+        self.before(command)
+        if "__CYT_THEME_RC__" in command:
+            return f"{self._restart(command)}\n__CYT_THEME_RC__0\n"
+        if command.startswith(Query.THEME_FILES.value + ";"):
+            sums = [f"{hashlib.md5(data).hexdigest()}  {name}" for name, data in self.theme.items()]  # noqa: S324
+            return "\n".join([*sums, "end", f"{_DONE}0"])
         for query, reply in self.replies.items():
             if command.startswith(query.value + ";"):
                 return f"{reply}\r\n{_DONE}0\r\n"
-        return f"unknown command\r\n{_DONE}127\r\n"
+        reply = self._change(command)
+        return f"{reply}\n{_DONE}0\n" if reply is not None else f"unknown command\r\n{_DONE}127\r\n"
+
+    def _restart(self, command: str) -> str:
+        if command.startswith("am force-stop"):
+            self.restarts += 1
+        if command.startswith("am get-current-user"):
+            return "0"
+        return f"{LAUNCHER}/.MainActivity" if "resolve-activity" in command else "null"
+
+    def _change(self, command: str) -> str | None:
+        if command.startswith(f"rm -rf {STAGE_DIR}"):
+            self.staged = {}
+            return ""
+        if command.startswith(f"cd {STAGE_DIR} && md5sum *"):
+            return "\n".join(f"{hashlib.md5(data).hexdigest()}  {name}" for name, data in self.staged.items())  # noqa: S324
+        if command.startswith(f"D={THEME_DIR};"):
+            for name in re.findall(r"del '([^']+)'", command):
+                self.theme.pop(name, None)
+            for name, number in re.findall(r"put '([^']+)' (\d+)", command):
+                self.theme[name] = self.staged[number]
+            return ""
+        return None
+
+    def read(self, path: str) -> bytes:
+        self.before(f"read {path}")
+        return self.theme[path.removeprefix(THEME_DIR + "/")]
+
+    def send(self, data: bytes, path: str) -> None:
+        self.before(f"send {path}")
+        self.staged[path.removeprefix(STAGE_DIR + "/")] = data
 
     def close(self) -> None:
         pass
