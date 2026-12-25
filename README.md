@@ -33,6 +33,13 @@ Two things live inside the launcher where no app can read them: the order you ar
 made in the launcher's own settings. They can't be backed up. A change of look resets the launcher's settings. It keeps
 your order as long as the dock list stays the same.
 
+## What has been tested
+
+- **Mac:** used with a real TV.
+- **Windows:** tested on Windows 11 with the simulated TV and Google's Android TV emulator only, not with a real TV.
+
+Details are in [newer TVs](docs/new-tvs.md).
+
 ## Run it from source
 
 Clone with `git clone --recurse-submodules`, because the home screens come from cleanyourtv's repository.

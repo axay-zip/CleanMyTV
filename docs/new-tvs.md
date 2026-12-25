@@ -20,6 +20,20 @@ The app's own connection can't do the encryption that Wireless debugging needs. 
 answers in a way the app doesn't understand, it uses the `adb` on your computer. Google's terms don't let this project
 include `adb`.
 
+## Tested from Windows 11, 25 December 2026
+
+The app has been used with a real TV only from a Mac. From Windows it has been tested only on Google's emulator, with
+Android TV 16:
+
+| | App's own connection | Google's `adb`, unencrypted |
+|---|---|---|
+| Turn three apps off and on again | Passed | Passed |
+| Install the launcher, change the look and layout, undo, restart | Passed | Passed |
+| Go back to the original home screen | Passed | Passed |
+| Connection cut while changing apps, sending the launcher or changing the look, then undone | Passed | Not tested |
+
+The Windows installer was also tested: installing, updating, opening and uninstalling.
+
 ## Tested on Google's emulator, 25 December 2026
 
 | | Android TV 12 | Google TV 14 |

@@ -195,7 +195,12 @@ def new_tv(window):
     window.evaluate_js("document.getElementById('plan-apply').click()")
     until(window, "document.getElementById('plan-status').textContent.startsWith('Done.')", 40)
     window.evaluate_js("document.getElementById('plan-close').click()")
-    until(window, "document.querySelectorAll('#gallery img').length === 35", 40)
+    # The last TV's gallery stays in the page, hidden, until this TV's home screen has been read again.
+    until(
+        window,
+        "!document.getElementById('home-body').hidden && document.querySelectorAll('#gallery img').length === 35",
+        40,
+    )
     window.evaluate_js("document.querySelector('nav [data-view=backups]').click()")
     snapshot(window, "installed-backups")
     window.evaluate_js("document.querySelector('#points button').click()")
@@ -203,7 +208,8 @@ def new_tv(window):
     window.evaluate_js("document.getElementById('plan-apply').click()")
     until(window, "document.getElementById('plan-status').textContent.startsWith('Done.')", 40)
     window.evaluate_js("document.getElementById('plan-close').click()")
-    until(window, "document.querySelectorAll('#points button').length === 0")
+    # The list is also empty while it loads, so wait for the backup itself, now without its button.
+    until(window, "!!document.querySelector('#points .who') && !document.querySelector('#points button')")
 
 
 def finish(window):
