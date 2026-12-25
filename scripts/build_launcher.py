@@ -4,7 +4,7 @@
     python scripts/build_launcher.py
 
 Needs Java 17, the Android SDK (build-tools and platform 34) and ANDROID_HOME. The result goes to
-src/tvmanager/data/, where the app looks for it. It is not kept in Git.
+src/tvmanager/data/, where the app looks for it. Commit it only when it is signed with the project's own key.
 
 Android only updates an app when the new version is signed with the same key. The key is made on first use, in
 a folder outside this repository. Back that folder up: without it, no TV that has this launcher can be updated.

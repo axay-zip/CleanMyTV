@@ -168,6 +168,11 @@ dialog::backdrop { background: rgb(8 12 20 / .6); }
 .plan-scroll ul { margin: 0; padding-left: 18px; }
 .plan-scroll pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; color: var(--soft); }
 #plan-credits { margin-top: 18px; }
+#licences summary { cursor: pointer; }
+#licences pre { max-height: 360px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px;
+  padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); }
+.plan-scroll ol { padding-left: 20px; }
+.plan-scroll ol li { margin: 6px 0; }
 dialog > .actions { margin: 0; padding: 14px 28px; border-top: 1px solid var(--line); background: var(--surface); }
 
 .plan-scroll .plan-apps { list-style: none; padding: 0; margin-top: 16px; }

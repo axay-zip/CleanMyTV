@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). The number lives in `src/tvmanager/__init__.py`.
 
+## 1.0.0-rc.1
+
+First version to download, for testing.
+
+- A Windows installer and a Mac app that need nothing else installed.
+- Finish safely: steps to turn debugging off, and a check that the TV refuses connections.
+- Every licence can be read inside the app, under About.
+- The launcher, signed with the project's key, is included.
+
 ## 0.4.0 (unreleased)
 
 - Install the cleanyourtv launcher on classic Android TV, and go back to the original home screen.

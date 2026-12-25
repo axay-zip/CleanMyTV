@@ -17,6 +17,9 @@ PYTHONPATH=src .venv/bin/python scripts/smoke_window.py    # opens the real wind
 - **Changing dependencies:** edit `pyproject.toml`, then
   `uv pip compile --universal --python-version 3.10 --generate-hashes --no-header pyproject.toml -o requirements.lock`,
   and the same with `--extra dev` for `requirements-dev.lock`. Update `THIRD_PARTY_NOTICES.md`.
-- **The launcher:** `scripts/build_launcher.py` builds it (Java 17 and the Android SDK). Your copy is signed with your
-  own key, so a TV can't move between your build and a released one without uninstalling the launcher first.
+- **The launcher:** `src/tvmanager/data/launcher.apk` is signed with the project's key, which is not in this
+  repository. `scripts/build_launcher.py` rebuilds it (Java 17 and the Android SDK). Your copy is signed with your own key, so a TV can't move between your build and a released one without uninstalling the launcher first.
+- **Releasing:** change the version in `src/tvmanager/__init__.py` and `CHANGELOG.md`, merge, then push a tag such as
+  `v1.0.0`. GitHub builds and tests both apps and leaves a draft release to check and publish by hand.
+  `scripts/build_app.py` does the same for the system you run it on.
 - Never commit keys, TV addresses, app lists or screenshots from a real TV.

@@ -38,7 +38,12 @@ def create_window(api: Api):
 def main() -> int:
     parser = argparse.ArgumentParser(prog="tv-home-manager")
     parser.add_argument("--version", action="version", version=__version__)
-    parser.parse_args()
+    parser.add_argument("--self-test", metavar="FILE", help=argparse.SUPPRESS)
+    chosen = parser.parse_args()
+    if chosen.self_test:
+        from tvmanager.selftest import run
+
+        return run(chosen.self_test)
     import webview
 
     create_window(Api(open_link=webbrowser.open))

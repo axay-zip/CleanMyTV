@@ -123,7 +123,7 @@ def parse_address(text: str) -> tuple[str, int]:
 # ---- the real connection -----------------------------------------------------------------------
 
 
-def _check_port(host: str, port: int, timeout: float) -> None:
+def check_port(host: str, port: int, timeout: float) -> None:
     """Tell 'off', 'debugging is off' and 'blocked by this computer' apart before starting ADB."""
     try:
         socket.create_connection((host, port), timeout=timeout).close()
@@ -142,7 +142,7 @@ class AdbTransport:
         from adb_shell import exceptions
         from adb_shell.adb_device import AdbDeviceTcp
 
-        _check_port(host, port, timeout=6)
+        check_port(host, port, timeout=6)
         self._device = AdbDeviceTcp(host, port, default_transport_timeout_s=10)
         prompted = threading.Event()
 

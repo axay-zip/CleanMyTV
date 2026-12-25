@@ -108,7 +108,7 @@ def test_connection_failures_are_told_apart(monkeypatch, raised, code):
 
     monkeypatch.setattr(socket, "create_connection", fail)
     with pytest.raises(ConnectError) as error:
-        device._check_port("192.168.1.50", 5555, 1)
+        device.check_port("192.168.1.50", 5555, 1)
     assert error.value.code == code
 
 

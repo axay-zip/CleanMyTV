@@ -2,7 +2,9 @@
 
 Change the look of your own Android TV or Google TV without losing your layout, and see what every app on it does.
 
-Version 0.4.0 can turn apps off on any Android TV it can connect to. The home screens need the
+**[Download it](https://github.com/axay-zip/CleanMyTV/releases)** for Windows or Mac, and read [the guide](docs/guide.md).
+
+It can turn apps off on any Android TV it can connect to. The home screens need the
 [cleanyourtv](https://github.com/Gathin23/cleanyourtv) launcher, which the app can install on classic Android TV but not
 on Google TV: see [newer TVs](docs/new-tvs.md).
 
@@ -21,6 +23,7 @@ on Google TV: see [newer TVs](docs/new-tvs.md).
 - Sorts every app into Protected, Has a job, Your apps, Likely junk or Unknown, and says why.
 - Asks the TV which home screen, keyboard, web engine and HDMI service it is using, and locks those. If the TV
   doesn't answer, everything that might be the answer is locked.
+- Helps you turn debugging off when you finish, and checks that it really is off.
 - Includes a simulated TV, so you can try it without one.
 
 TVs that only offer Wireless debugging with a pairing code need Google's own `adb` on your computer. That part has not
@@ -52,9 +55,7 @@ py -m venv .venv
 $env:PYTHONPATH = "src"; .venv\Scripts\python -m tvmanager
 ```
 
-A copy run from source has no launcher to install until you build it: see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-Windows has not been tried on a real PC yet.
+To build the downloads yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Your data
 

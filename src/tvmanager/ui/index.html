@@ -21,6 +21,7 @@
   </nav>
   <div class="link-state">
     <span id="tv-name">No TV connected</span>
+    <button type="button" id="finish-open" hidden>Finish safely</button>
     <button type="button" id="disconnect" class="quiet" hidden>Disconnect</button>
   </div>
 </header>
@@ -163,6 +164,7 @@
     <h3>Where the information comes from</h3>
     <p>App descriptions and groups are this project's own first draft, written with AI help and not yet checked line by line. List counts come from <button type="button" class="text" data-link="cleanyourtv">cleanyourtv</button> by Gathin and its contributors, used under the MIT licence. All the home screens, and the code that restarts the home screen, come from cleanyourtv too. Each look shows its picture credits before you use it.</p>
     <p>The heading typeface is Outfit, by the Outfit Project Authors, under the SIL Open Font License.</p>
+    <details id="licences"><summary>All licences</summary><pre></pre></details>
     <p>This is an independent project. It isn't made or endorsed by cleanyourtv, Google, TCL or any app or TV maker named here.</p>
     <h3>This computer's key</h3>
     <p>The app proves who it is to your TV with a key kept in your user account. Forgetting it means the TV asks for permission again. To remove the permission on the TV as well, use Revoke USB debugging authorisations in Developer options.</p>
@@ -188,6 +190,20 @@
     <div id="plan-status" class="status" role="status" aria-live="polite"></div>
   </div>
   <div class="actions"><button type="button" class="primary" id="plan-apply"></button> <button type="button" id="plan-close">Cancel</button></div>
+</dialog>
+<dialog id="finish" aria-labelledby="finish-title">
+  <div class="plan-scroll">
+    <h2 id="finish-title">Finish safely</h2>
+    <p>While debugging is on, a computer you have allowed can control the TV. Turn it off when you are done.</p>
+    <ol>
+      <li>On the TV, open Settings, then Developer options. They are under Device Preferences, or System on newer TVs.</li>
+      <li>Turn off USB debugging, and Network, ADB or Wireless debugging if the TV has them.</li>
+      <li>Come back here and check.</li>
+    </ol>
+    <p>Your home screen and apps stay as they are. To use this app again, turn debugging back on.</p>
+    <div id="finish-status" class="status" role="status" aria-live="polite"></div>
+  </div>
+  <div class="actions"><button type="button" class="primary" id="finish-check">Check it's off</button> <button type="button" id="finish-close">Close</button></div>
 </dialog>
 <script nonce="NONCE">/*SCRIPT*/</script>
 </body>

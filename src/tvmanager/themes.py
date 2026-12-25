@@ -2,6 +2,7 @@
 
 import json
 import re
+import sys
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -9,7 +10,9 @@ from pathlib import Path
 from tvmanager.device import THEME_FILE
 from tvmanager.layout import KEYS
 
-THEMES = Path(__file__).resolve().parents[2] / "vendor" / "cleanyourtv" / "themes"
+# The packaged app keeps its files in _MEIPASS. From source they are at the top of the repository.
+_ROOT = Path(getattr(sys, "_MEIPASS", None) or Path(__file__).resolve().parents[2])
+THEMES = _ROOT / "vendor" / "cleanyourtv" / "themes"
 CONFIG_LIMIT = 64 * 1024  # the launcher ignores a larger file
 _PICTURE_LIMIT = 8 * 1024 * 1024
 _TITLES = {"istanbul_v2": "Istanbul II", "weeb": "Weeb", "prismui": "PrismUI"}

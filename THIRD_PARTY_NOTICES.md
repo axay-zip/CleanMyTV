@@ -18,8 +18,8 @@ TV maker it names. Product names belong to their owners.
 - Apps are turned off and on with the commands its clean-up tools use, and its recovery records can be imported.
 - `scripts/build_launcher.py` builds its launcher, which the app can install on a TV. The launcher contains the Outfit
   typeface (SIL Open Font License 1.1) and Microsoft Fluent Emoji pictures (MIT). Their licences are
-  `FONT-LICENSE-OFL.txt` and `ICONS-LICENSE-FLUENT-EMOJI.txt` in its `launcher/` folder. Releases that include the
-  launcher must include both, and the notices of the AndroidX libraries in it (Apache-2.0).
+  `FONT-LICENSE-OFL.txt` and `ICONS-LICENSE-FLUENT-EMOJI.txt` in its `launcher/` folder. It also contains
+  AndroidX libraries (Apache-2.0). Downloads include all of these licences, under About in the app.
 - How the launcher is installed and removed follows its `launcher/build-and-install.sh`.
 - The setup and connection help is based on its README and troubleshooting guide.
 
@@ -54,7 +54,7 @@ SOFTWARE.
 
 ## Installed alongside the app
 
-These are downloaded from PyPI, not stored here. Packaged releases must include each one's full licence text.
+These are not stored here. The downloads include each one's full licence text, under About in the app.
 
 | Package | Licence | Used on |
 |---|---|---|
@@ -70,3 +70,6 @@ These are downloaded from PyPI, not stored here. Packaged releases must include 
 | typing_extensions | PSF-2.0 | both |
 | pyobjc | MIT | Mac |
 | pythonnet, clr_loader | MIT | Windows |
+| Microsoft Edge WebView2 SDK | BSD-3-Clause | Windows |
+| Python | PSF-2.0 | both |
+| PyInstaller (starts the app) | GPL-2.0 with an exception for packaged apps | both |

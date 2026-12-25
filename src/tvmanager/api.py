@@ -8,10 +8,11 @@ import contextlib
 import functools
 import threading
 import time
+from importlib import resources
 
 from tvmanager import __version__, appchanges, backup, changes, googleadb, launcher, packages, storage, themes
 from tvmanager import layout as layouts
-from tvmanager.device import LAUNCHER, AdbTransport, ConnectError, Query, QueryError, Tv, parse_address
+from tvmanager.device import LAUNCHER, AdbTransport, ConnectError, Query, QueryError, Tv, check_port, parse_address
 from tvmanager.safety import _components
 from tvmanager.simulator import SimulatedTransport
 
@@ -33,6 +34,8 @@ PAGE_FUNCTIONS = (
     "import_record",
     "apply",
     "disconnect",
+    "check_off",
+    "licences",
     "forget_tv",
     "forget_key",
     "open_link",
@@ -85,7 +88,14 @@ def _describe_point(point):
 
 
 class Api:
-    def __init__(self, open_link=None, transport=AdbTransport, pause=time.sleep, wireless=googleadb.GoogleAdbTransport):
+    def __init__(
+        self,
+        open_link=None,
+        transport=AdbTransport,
+        pause=time.sleep,
+        wireless=googleadb.GoogleAdbTransport,
+        check=check_port,
+    ):
         self._open_link = open_link
         self._transport = transport
         self._tv: Tv | None = None
@@ -94,6 +104,8 @@ class Api:
         self._plan: changes.Plan | appchanges.AppPlan | launcher.LauncherPlan | None = None
         self._pause = pause
         self._wireless = wireless
+        self._check = check
+        self._last: tuple[str, int] | None = None  # the TV that Finish safely checks
         self._phase = "idle"
         self._busy = threading.Lock()
 
@@ -128,6 +140,7 @@ class Api:
                 tv.close()
                 raise
             self._tv, self._info, self._identity = tv, info, identity or f"address-{host}"
+            self._last = (host, port)
             return {"tv": self._describe(shown), "different_tv": before["name"] if changed else ""}
 
     @_answer
@@ -142,6 +155,7 @@ class Api:
             self._close()
             self._tv = Tv(SimulatedTransport())
             self._info, self._identity = self._tv.info(), "simulated"
+            self._last = None
         return {"tv": self._describe("simulated"), "different_tv": ""}
 
     @_answer
@@ -251,6 +265,26 @@ class Api:
     def disconnect(self):
         with self._alone():
             self._close()
+
+    @_answer
+    def check_off(self):
+        """Is debugging off on the TV that was connected? Only the TV's own refusal proves it."""
+        with self._alone():
+            self._close()
+            if not self._last:
+                return {"state": "off"}  # the simulated TV
+            try:
+                self._check(*self._last, 6)
+            except ConnectError as error:
+                return {"state": "off" if error.code == "refused" else "unknown"}
+            return {"state": "on"}
+
+    @_answer
+    def licences(self):
+        file = resources.files("tvmanager").joinpath("data", "LICENCES.txt")
+        if not file.is_file():
+            return {"text": "This copy runs from source. See THIRD_PARTY_NOTICES.md in its folder."}
+        return {"text": file.read_text("utf-8")}
 
     @_answer
     def forget_tv(self, address):

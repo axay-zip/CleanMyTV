@@ -13,7 +13,7 @@ const HELP = {
   timeout: ["Check the TV is fully on, not in standby.", "Check the address on the TV. It can change after a restart.",
     "Turn on USB debugging, and Network debugging if the TV has it."],
   refused: ["Turn on USB debugging in Developer options.", "If there is a Network or ADB debugging switch, turn that on too.",
-    "If the TV only offers Wireless debugging with a pairing code, this version can't connect to it yet."],
+    "If the TV only offers Wireless debugging, open My TV shows a pairing code."],
   unreachable: ["Check both are on the same network.",
     "On a Mac, open System Settings, Privacy & Security, Local Network, and allow this app. Then reopen it.",
     "Check the TV is on. A TV in standby can give the same error."],
@@ -27,6 +27,10 @@ const HELP = {
     "Use the address and port from the main Wireless debugging screen. The port changes when debugging or the TV restarts."],
   lost: ["Check the TV is still on, then try again."],
   unfinished: ["Check the TV is on, then connect to it again.", "Open Backups and choose Put it back."],
+  still_on: ["Check every debugging switch in Developer options is off, then check again.",
+    "Some TVs only stop after a restart. Restart the TV, wait until its home screen shows, and check again."],
+  no_answer: ["Check the TV is on and its address hasn't changed, then check again.",
+    "You can also look in Developer options: every debugging switch should be off."],
   not_connected: ["Open Connect and enter the TV's address."],
 };
 const PHASES = {
@@ -88,7 +92,7 @@ function setTv(tv) {
   $("search").value = "";
   $("state").value = $("origin").value = "all";
   $("tv-name").textContent = tv ? tv.name + ", Android " + tv.android : "No TV connected";
-  $("disconnect").hidden = !tv;
+  $("disconnect").hidden = $("finish-open").hidden = !tv;
   $("refresh").hidden = !tv;
   $("apps-body").hidden = true;
   $("apps-summary").textContent = "";
@@ -575,6 +579,36 @@ async function begin() {
   $("simulated").onclick = async () => {
     const result = await call("connect_simulated");
     if (result.ok) await opened(result); else showProblem($("connect-status"), result);
+  };
+  $("finish-open").onclick = () => {
+    $("finish-status").textContent = "";
+    $("finish-close").textContent = "Close";
+    $("finish").showModal();
+  };
+  $("finish-close").onclick = () => $("finish").close();
+  $("finish-check").onclick = async () => {
+    const box = $("finish-status");
+    box.textContent = "Asking the TV…";
+    $("finish-check").disabled = true;
+    const result = await call("check_off");
+    $("finish-check").disabled = false;
+    if (!result.ok) return showProblem(box, result);
+    setTv(null);
+    show("connect");
+    if (result.state === "off") {
+      box.textContent = "Debugging is off. The TV refused a new connection.";
+      $("finish-close").textContent = "Done";
+    } else if (result.state === "on") {
+      showProblem(box, { code: "still_on", message: "The TV still accepts debugging connections." });
+    } else {
+      showProblem(box, { code: "no_answer", message: "The TV didn't answer, so this can't tell whether debugging is off." });
+    }
+  };
+  $("licences").ontoggle = async () => {
+    const box = $("licences").querySelector("pre");
+    if (!$("licences").open || box.textContent) return;
+    const result = await call("licences");
+    box.textContent = result.ok ? result.text : result.message;
   };
   $("disconnect").onclick = async () => { await call("disconnect"); setTv(null); $("apps-status").textContent = ""; show("connect"); };
   $("refresh").onclick = () => loadApps("");

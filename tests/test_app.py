@@ -74,3 +74,23 @@ def test_the_page_reaches_only_the_named_functions():
     window = create_window(Api())
     assert window._js_api is None
     assert set(window._functions) == {name for name in vars(Api) if not name.startswith("_")}
+
+
+@pytest.mark.parametrize(
+    "answer, state",
+    [(None, "on"), ("refused", "off"), ("timeout", "unknown"), ("unreachable", "unknown"), ("network", "unknown")],
+)
+def test_finish_safely_only_believes_a_refusal(answer, state):
+    asked = []
+
+    def check(host, port, _timeout):
+        asked.append((host, port))
+        if answer:
+            raise ConnectError(answer, "")
+
+    api = Api(transport=lambda *_: SimulatedTransport(), check=check)
+    api.connect("192.168.1.50:5556")
+    assert api.check_off() == {"ok": True, "state": state}
+    assert asked == [("192.168.1.50", 5556)]
+    assert api.apps()["code"] == "not_connected"
+    assert api.check_off()["state"] == state  # can be checked again

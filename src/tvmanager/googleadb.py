@@ -26,7 +26,8 @@ def find_adb() -> str | None:
         path = Path(folder) / "platform-tools" / name
         if path.is_file():
             return str(path)
-    return shutil.which("adb")
+    # An app opened from Finder doesn't get the Terminal's PATH.
+    return shutil.which("adb") or shutil.which("adb", path="/opt/homebrew/bin:/usr/local/bin")
 
 
 def _need_adb() -> str:

@@ -14,6 +14,7 @@ dependencies = ["adb-shell==0.4.4", "rsa==4.9.1", "cryptography>=46.0.7", "pyweb
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff", "pip-audit"]
+build = ["pyinstaller"]
 
 [project.gui-scripts]
 tv-home-manager = "tvmanager.app:main"

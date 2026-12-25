@@ -16,6 +16,6 @@ tvs.json
 *.keystore
 .env*
 
-# Built by scripts/build_launcher.py
-src/tvmanager/data/launcher.json
+# The one launcher that releases include
+!src/tvmanager/data/launcher.apk
 *.p12

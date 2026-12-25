@@ -34,7 +34,7 @@ import webview  # noqa: E402
 from tvmanager import appchanges, launcher  # noqa: E402
 from tvmanager.api import Api  # noqa: E402
 from tvmanager.app import create_window  # noqa: E402
-from tvmanager.device import Query  # noqa: E402
+from tvmanager.device import ConnectError, Query  # noqa: E402
 from tvmanager.simulator import SimulatedTransport, answers, new_tv_answers  # noqa: E402
 
 # Text a TV could send to try to break out of the page or the bridge that carries it.
@@ -171,6 +171,7 @@ def drive(window):
         window.evaluate_js("document.querySelector('nav [data-view=about]').click()")
         snapshot(window, "about")
         new_tv(window)
+        finish(window)
     except Exception as error:  # noqa: BLE001  the window must close whatever went wrong
         failures.append(repr(error))
     finally:
@@ -205,6 +206,28 @@ def new_tv(window):
     until(window, "document.querySelectorAll('#points button').length === 0")
 
 
+def finish(window):
+    window.evaluate_js("document.getElementById('finish-open').click()")
+    check(window, "document.getElementById('finish').open", True)
+    window.evaluate_js("document.getElementById('finish-check').click()")
+    until(window, "document.getElementById('finish-status').textContent.includes('still accepts')")
+    snapshot(window, "finish-still-on")
+    window.evaluate_js("document.getElementById('finish-check').click()")
+    until(window, "document.getElementById('finish-status').textContent.startsWith('Debugging is off.')")
+    snapshot(window, "finish")
+    window.evaluate_js("document.getElementById('finish-close').click()")
+    check(window, "document.getElementById('finish-open').hidden", True)
+
+
+answers_to_check = [None, ConnectError("refused", "")]  # still on, then off
+
+
+def port_check(*_args):
+    answer = answers_to_check.pop(0)
+    if answer:
+        raise answer
+
+
 def hostile_tv(host, *_args):
     if host == "192.168.1.51":
         return SimulatedTransport(new_tv_answers())
@@ -213,7 +236,7 @@ def hostile_tv(host, *_args):
 
 launcher.launcher_file = lambda: launcher.LauncherFile(b"stand-in", "3.7", 26)  # a fresh clone has none
 appchanges.RECORDS = Path(os.environ["TVMANAGER_HOME"]) / "none"  # never read this computer's real records
-window = create_window(Api(transport=hostile_tv))
+window = create_window(Api(transport=hostile_tv, check=port_check))
 webview.start(drive, window, private_mode=True)
 if listening:
     failures.append(f"a network port was opened: {listening}")
