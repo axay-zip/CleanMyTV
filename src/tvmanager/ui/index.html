@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- pywebview needs 'unsafe-eval' to build its functions. The nonce still stops any script but ours, and ours never evaluates text. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-NONCE' 'unsafe-eval'; style-src 'nonce-NONCE'; font-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV Home Manager</title>
+<style nonce="NONCE">/*STYLE*/</style>
+</head>
+<body>
+<header class="top">
+  <h1>TV Home Manager</h1>
+  <nav aria-label="Sections">
+    <button type="button" data-view="connect">Connect</button>
+    <button type="button" data-view="apps">Apps</button>
+    <button type="button" data-view="about">About</button>
+  </nav>
+  <div class="link-state">
+    <span id="tv-name">No TV connected</span>
+    <button type="button" id="disconnect" class="quiet" hidden>Disconnect</button>
+  </div>
+</header>
+
+<main>
+  <section id="view-connect" class="connect" aria-labelledby="connect-title">
+    <div>
+      <h2 id="connect-title">Connect to your TV</h2>
+      <p>Your TV and this computer need to be on the same home network.</p>
+      <form id="connect-form">
+        <label for="address">TV's IP address</label>
+        <div class="field">
+          <input id="address" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.1.50">
+          <button type="submit" class="primary" id="connect-button">Connect</button>
+        </div>
+      </form>
+      <div id="connect-status" role="status" aria-live="polite"></div>
+      <div id="saved" hidden>
+        <h3>Saved TVs</h3>
+        <ul id="saved-list"></ul>
+      </div>
+      <p class="aside">No TV to hand? <button type="button" id="simulated" class="text">Try a simulated one</button></p>
+    </div>
+    <aside aria-labelledby="ready-title">
+      <h3 id="ready-title">Get the TV ready</h3>
+      <ol>
+        <li><strong>Find its address.</strong> On the TV, open Settings, then Network &amp; Internet, and select your network.</li>
+        <li><strong>Unlock Developer options.</strong> In Settings, open Device Preferences, then About. Press OK on Build seven times. On newer TVs this is under System, then About, on Android TV OS build.</li>
+        <li><strong>Turn on USB debugging.</strong> Go back and open Developer options. If there is also a Network debugging or ADB debugging switch, turn that on too.</li>
+        <li><strong>Connect from here, then look at the TV.</strong> It asks whether to allow this computer. Choose Allow with the remote.</li>
+      </ol>
+      <p class="note">While debugging is on, a computer you have allowed can control the TV, and the connection isn't encrypted. Only do this on a network you trust, and turn debugging off when you finish.</p>
+      <p><button type="button" class="text" data-link="help">More connection help from cleanyourtv</button></p>
+    </aside>
+  </section>
+
+  <section id="view-apps" aria-labelledby="apps-title" hidden>
+    <div class="apps-head">
+      <div>
+        <h2 id="apps-title">Apps</h2>
+        <p id="apps-summary"></p>
+      </div>
+      <button type="button" id="refresh">Read again</button>
+    </div>
+    <div id="apps-status" role="status" aria-live="polite"></div>
+    <div id="apps-body" hidden>
+      <div id="bars" class="bars" role="group" aria-label="Show one group"></div>
+      <p id="group-help" class="group-help"></p>
+      <div class="filters">
+        <input id="search" type="search" placeholder="Search by name or package" aria-label="Search apps" autocomplete="off" spellcheck="false">
+        <select id="state" aria-label="Show apps that are">
+          <option value="all">On and off</option>
+          <option value="on">On</option>
+          <option value="off">Turned off</option>
+        </select>
+        <select id="origin" aria-label="Show apps from">
+          <option value="all">Any origin</option>
+          <option value="tv">Came with the TV</option>
+          <option value="added">Installed later</option>
+        </select>
+        <span id="shown" role="status" aria-live="polite"></span>
+      </div>
+      <ul id="list" class="list"></ul>
+    </div>
+  </section>
+
+  <section id="view-about" class="about" aria-labelledby="about-title" hidden>
+    <h2 id="about-title">About</h2>
+    <p>Version <span id="version"></span>. This version only looks: it has no way to change anything on your TV.</p>
+    <h3>Where the information comes from</h3>
+    <p>App descriptions and groups are this project's own first draft, written with AI help and not yet checked line by line. List counts come from <button type="button" class="text" data-link="cleanyourtv">cleanyourtv</button> by Gathin and its contributors, used under the MIT licence.</p>
+    <p>The heading typeface is Outfit, by the Outfit Project Authors, under the SIL Open Font License.</p>
+    <p>This is an independent project. It isn't made or endorsed by cleanyourtv, Google, TCL or any app or TV maker named here.</p>
+    <h3>This computer's key</h3>
+    <p>The app proves who it is to your TV with a key kept in your user account. Forgetting it means the TV asks for permission again. To remove the permission on the TV as well, use Revoke USB debugging authorisations in Developer options.</p>
+    <button type="button" id="forget-key">Forget this computer's key</button>
+    <p id="key-status" role="status" aria-live="polite"></p>
+  </section>
+</main>
+<script nonce="NONCE">/*SCRIPT*/</script>
+</body>
+</html>

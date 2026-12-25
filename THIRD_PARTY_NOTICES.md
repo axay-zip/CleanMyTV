@@ -1,0 +1,62 @@
+# Third-party notices
+
+TV Home Manager is an independent project. It is not made or endorsed by cleanyourtv, Google, TCL, or any app or
+TV maker it names. Product names belong to their owners.
+
+## Included in this repository
+
+### cleanyourtv, by Gathin and contributors
+
+<https://github.com/Gathin23/cleanyourtv>, pinned in `vendor/cleanyourtv`. MIT.
+
+- `src/tvmanager/data/evidence.json` is counted from its `examples/` device lists and quotes their notes.
+- The fixed protected list in `src/tvmanager/safety.py` comes from its `tools/recovery.py`.
+- The setup and connection help is based on its README and troubleshooting guide.
+
+```
+MIT License
+
+Copyright (c) 2026 Gathin
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+### Outfit typeface, by The Outfit Project Authors
+
+`src/tvmanager/ui/outfit.ttf`. SIL Open Font License 1.1, in full in `src/tvmanager/ui/OUTFIT-LICENSE-OFL.txt`.
+
+## Installed alongside the app
+
+These are downloaded from PyPI, not stored here. Packaged releases must include each one's full licence text.
+
+| Package | Licence | Used on |
+|---|---|---|
+| adb-shell | Apache-2.0 | both |
+| rsa | Apache-2.0 | both |
+| cryptography | Apache-2.0 or BSD-3-Clause | both |
+| pyasn1 | BSD-2-Clause | both |
+| cffi | MIT-0 | both |
+| pycparser | BSD-3-Clause | both |
+| pywebview | BSD-3-Clause | both |
+| bottle | MIT | both |
+| proxy_tools | MIT | both |
+| typing_extensions | PSF-2.0 | both |
+| pyobjc | MIT | Mac |
+| pythonnet, clr_loader | MIT | Windows |

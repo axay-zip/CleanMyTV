@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tv-home-manager"
+description = "See and manage the apps and home screen on your own Android TV"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+requires-python = ">=3.10"
+dynamic = ["version"]
+dependencies = ["adb-shell==0.4.4", "rsa==4.9.1", "cryptography>=46.0.7", "pywebview==6.2.1"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "pip-audit"]
+
+[project.gui-scripts]
+tv-home-manager = "tvmanager.app:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "tvmanager.__version__" }
+
+[tool.setuptools.package-data]
+tvmanager = ["data/*", "ui/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["vendor"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "BLE"]
+per-file-ignores = { "tests/*" = ["S101"], "scripts/*" = ["S603", "S607"] }
