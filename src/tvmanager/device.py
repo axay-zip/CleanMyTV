@@ -28,6 +28,7 @@ class Query(Enum):
     PREINSTALLED = "pm list packages -s"
     ADDED = "pm list packages -3"
     DISABLED = "pm list packages -d"
+    SOURCES = "pm list packages -i"
     HOME = f"cmd package resolve-activity --brief {_HOME}"
     HOME_APPS = f"cmd package query-activities --brief {_HOME}"
     SETTINGS_APP = "cmd package resolve-activity --brief -a android.settings.SETTINGS"

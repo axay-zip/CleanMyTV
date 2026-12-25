@@ -150,6 +150,22 @@
   {"package": "com.sony.dtv.sonyselect", "name": "Sony Select", "group": "junk", "description": "Promotes apps and shows."},
   {"package": "com.sony.dtv.promos", "name": "My BRAVIA promotions", "group": "junk", "description": "Sony promotions."},
   {"package": "com.sony.dtv.multiscreendemo", "name": "Sony shop demo", "group": "junk", "description": "Demo for shop displays."},
-  {"package": "com.sony.dtv.demosupport", "name": "Sony demo support", "group": "junk", "description": "Demo for shop displays."}
+  {"package": "com.sony.dtv.demosupport", "name": "Sony demo support", "group": "junk", "description": "Demo for shop displays."},
+  {"package": "uk.co.freeview.mdsclient", "name": "Freeview Play data", "group": "job", "description": "Fetches listings for UK Freeview Play.", "stops": "Freeview Play in the UK"},
+  {"package": "uk.co.freeview.fvpconfigauth", "name": "Freeview Play sign-in", "group": "job", "description": "Sets up UK Freeview Play.", "stops": "Freeview Play in the UK"},
+  {"package": "uk.co.freeview.systemdistributor", "name": "Freeview Play service", "group": "job", "description": "Part of UK Freeview Play.", "stops": "Freeview Play in the UK"},
+  {"package": "uk.co.freeview.tifbridge", "name": "Freeview Play TV bridge", "group": "job", "description": "Connects UK Freeview Play to live TV.", "stops": "Freeview Play in the UK"},
+  {"package": "uk.co.freeview.onnow", "name": "Freeview On Now", "group": "job", "description": "Shows what is on UK Freeview now.", "stops": "Freeview Play in the UK"},
+  {"package": "uk.co.freeview.explore", "name": "Freeview Explore", "group": "job", "description": "Browse UK Freeview Play programmes.", "stops": "Freeview Play in the UK"},
+  {"package": "uk.co.freeview.bbc", "name": "BBC on Freeview Play", "group": "app", "description": "UK catch-up TV through Freeview Play.", "why": "An app for watching, listening or managing files. Keep it if you use it."},
+  {"package": "uk.co.freeview.itv", "name": "ITV on Freeview Play", "group": "app", "description": "UK catch-up TV through Freeview Play.", "why": "An app for watching, listening or managing files. Keep it if you use it."},
+  {"package": "uk.co.freeview.ch4_vod", "name": "Channel 4 on Freeview Play", "group": "app", "description": "UK catch-up TV through Freeview Play.", "why": "An app for watching, listening or managing files. Keep it if you use it."},
+  {"package": "uk.co.freeview.ch5", "name": "Channel 5 on Freeview Play", "group": "app", "description": "UK catch-up TV through Freeview Play.", "why": "An app for watching, listening or managing files. Keep it if you use it."},
+  {"package": "uk.co.freeview.stv", "name": "STV on Freeview Play", "group": "app", "description": "UK catch-up TV through Freeview Play.", "why": "An app for watching, listening or managing files. Keep it if you use it."},
+  {"package": "uk.co.freeview.uktv", "name": "UKTV on Freeview Play", "group": "app", "description": "UK catch-up TV through Freeview Play.", "why": "An app for watching, listening or managing files. Keep it if you use it."},
+  {"package": "uk.co.freeview.amc_catchup", "name": "AMC catch-up on Freeview Play", "group": "app", "description": "UK catch-up TV through Freeview Play.", "why": "An app for watching, listening or managing files. Keep it if you use it."},
+  {"package": "uk.co.freeview.amc_horror", "name": "AMC horror on Freeview Play", "group": "app", "description": "UK catch-up TV through Freeview Play.", "why": "An app for watching, listening or managing files. Keep it if you use it."},
+  {"package": "com.tataplay.livetv", "name": "Tata Play", "group": "app", "description": "Live TV and streaming in India.", "why": "An app for watching, listening or managing files. Keep it if you use it."},
+  {"package": "com.tcl.showmode", "name": "TCL sound and shop modes", "group": "job", "description": "Named like a shop demo, but it also handles sound modes on some TVs.", "stops": "Possibly sound modes such as Dolby, DTS or night mode"}
  ]
 }

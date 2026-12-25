@@ -190,7 +190,7 @@ function drawRow(app) {
   add("Group", GROUPS[app.group][0]);
   add("Why", app.reason);
   add("Stops without it", app.stops);
-  add("Origin", app.preinstalled ? "Came with the TV" : "Installed later");
+  add("Origin", app.origin);
   add("Other people's TVs", app.evidence);
   details.append(summary, facts);
   row.append(details);

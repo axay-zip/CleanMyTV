@@ -30,6 +30,8 @@ def answers() -> dict[Query, str]:
         Query.SERIAL: "SIMULATED",
         Query.PREINSTALLED: _listing(PREINSTALLED),
         Query.ADDED: _listing(ADDED),
+        Query.SOURCES: "package:org.videolan.vlc  installer=com.android.vending\n"
+        "package:com.example.weather  installer=com.google.android.packageinstaller",
         Query.DISABLED: _listing(DISABLED),
         Query.HOME: priority + "com.gathin.tvhome/.MainActivity",
         Query.HOME_APPS: "2 activities found:\n  Activity #0:\n    com.gathin.tvhome/.MainActivity",

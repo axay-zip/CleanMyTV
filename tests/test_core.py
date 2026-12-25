@@ -38,7 +38,7 @@ def apps(tv):
 def test_every_command_is_on_the_read_only_list():
     allowed = re.compile(
         r"getprop [\w.]+"
-        r"|pm list packages -[s3d]"
+        r"|pm list packages -[s3di]"
         r"|settings get secure \w+"
         r"|dumpsys (webviewupdate|tv_input)"
         r"|cmd package (resolve-activity|query-activities) --brief( -[adct] [\w.:/-]+)+"
@@ -147,6 +147,13 @@ def test_groups_on_the_simulated_tv():
     assert found["com.tcl.messagebox"]["enabled"] is True
     assert found["com.example.weather"]["preinstalled"] is False
     assert all(app["reason"] and app["evidence"] for app in found.values())
+
+
+def test_apps_from_outside_a_store_say_so():
+    found = apps(tv_with())
+    assert "Google Play" in found["org.videolan.vlc"]["origin"]
+    assert "not from an app store" in found["com.example.weather"]["origin"]
+    assert apps(tv_with(SOURCES=None))["com.example.weather"]["origin"] == "Installed later"
 
 
 def test_whatever_is_home_is_protected_even_if_catalogued_otherwise():

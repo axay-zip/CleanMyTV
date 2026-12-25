@@ -1,6 +1,7 @@
 """The apps on a TV, each sorted into one group with the reason it is there."""
 
 import json
+import re
 from dataclasses import asdict, dataclass
 from functools import lru_cache
 from importlib import resources
@@ -9,6 +10,8 @@ from tvmanager import safety
 from tvmanager.device import Query, QueryError, Tv
 
 PROTECTED, JOB, APP, JUNK, UNKNOWN = "protected", "job", "app", "junk", "unknown"
+# "null" is what Android reports for an app sent over debugging.
+_FROM_A_FILE = {"null", "com.google.android.packageinstaller", "com.android.packageinstaller"}
 GROUPS = (PROTECTED, JOB, APP, JUNK, UNKNOWN)
 
 
@@ -22,6 +25,7 @@ class App:
     stops: str  # what no longer works without it
     enabled: bool
     preinstalled: bool
+    origin: str
     evidence: str
 
 
@@ -51,6 +55,25 @@ def parse_packages(text: str) -> set[str]:
     return names
 
 
+def _sources(tv: Tv) -> dict[str, str] | None:
+    """Which app installed each package. It only adds a note, so an unreadable answer is not an error."""
+    try:
+        return dict(re.findall(r"^package:([\w.]+)\s+installer=([\w.]+)", tv.ask(Query.SOURCES), re.MULTILINE))
+    except QueryError:
+        return None
+
+
+def _origin(package: str, preinstalled: bool, sources: dict[str, str] | None) -> str:
+    if preinstalled:
+        return "Came with the TV"
+    source = (sources or {}).get(package)
+    if source == "com.android.vending":
+        return "Installed later from Google Play"
+    if source in _FROM_A_FILE:
+        return "Installed later from a file or computer, not from an app store"
+    return "Installed later"
+
+
 def _evidence_text(package: str, brand: str) -> str:
     data = evidence()
     found = data["packages"].get(package)
@@ -64,7 +87,15 @@ def _evidence_text(package: str, brand: str) -> str:
     return text
 
 
-def classify(package: str, *, enabled: bool, preinstalled: bool, brand: str, checks: safety.LiveChecks) -> App:
+def classify(
+    package: str,
+    *,
+    enabled: bool,
+    preinstalled: bool,
+    brand: str,
+    checks: safety.LiveChecks,
+    sources: dict[str, str] | None = None,
+) -> App:
     known = catalogue().get(package, {})
     locked = safety.fixed_reason(package) or checks.reason(package)
     if locked:
@@ -88,6 +119,7 @@ def classify(package: str, *, enabled: bool, preinstalled: bool, brand: str, che
         stops=known.get("stops", ""),
         enabled=enabled,
         preinstalled=preinstalled,
+        origin=_origin(package, preinstalled, sources),
         evidence=_evidence_text(package, brand),
     )
 
@@ -99,6 +131,7 @@ def list_apps(tv: Tv, brand: str) -> dict:
     if "android" not in preinstalled:
         raise QueryError("The TV sent an incomplete app list.")
     checks = safety.run_live_checks(tv)
+    sources = _sources(tv)
     apps = [
         classify(
             package,
@@ -106,6 +139,7 @@ def list_apps(tv: Tv, brand: str) -> dict:
             preinstalled=package in preinstalled,
             brand=brand,
             checks=checks,
+            sources=sources,
         )
         for package in preinstalled | added
     ]
