@@ -332,6 +332,19 @@ def test_a_backup_cannot_name_files_outside_the_theme(bench):
     assert bench.api.preview_undo(path.parent.name)["code"] == "storage"
 
 
+def test_a_backup_with_unknown_kind_or_bad_launcher_is_refused(bench):
+    bench.use(bench.api.preview_theme("aurora", True))
+    path = next((storage.data_dir() / "tvs").glob("*/backups/*/point.json"))
+    data = json.loads(path.read_text())
+    data["kind"] = "unknown"
+    path.write_text(json.dumps(data))
+    assert bench.api.preview_undo(path.parent.name)["code"] == "storage"
+    data["kind"] = backup.LAUNCHER_SWITCH
+    data["launcher"] = {"stock": "invalid/Main", "installed": False}
+    path.write_text(json.dumps(data))
+    assert bench.api.preview_undo(path.parent.name)["code"] == "storage"
+
+
 def test_old_backups_go_but_the_first_stays(bench, monkeypatch):
     monkeypatch.setattr(backup, "KEEP", 3)
     for number in range(8):

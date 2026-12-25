@@ -35,9 +35,15 @@ _CHANNEL = "-a android.intent.action.VIEW -d content://android.media.tv/channel 
 
 # Name and checksum of every theme file, or one word saying why there is no list.
 _THEME_FILES = (
-    f"if [ ! -d {THEME_DIR} ]; then echo absent; elif ! ls {THEME_DIR} >/dev/null 2>&1; then echo locked; "
-    f"else cd {THEME_DIR}; for f in config.json wallpaper.jpg theme_revision wallpapers/*; do "
-    'if [ -f "$f" ]; then md5sum "$f" || exit 1; fi; done; echo end; fi'
+    f"if [ ! -d {THEME_DIR} ]; then echo absent; "
+    f"elif ! ls {THEME_DIR} >/dev/null 2>&1 || ! cd {THEME_DIR} 2>/dev/null; then echo locked; "
+    "else ok=1; "
+    "for f in config.json wallpaper.jpg theme_revision wallpapers/*; do "
+    'if [ -f "$f" ] && [ ! -r "$f" ]; then ok=0; fi; done; '
+    'if [ "$ok" = 0 ]; then echo locked; else '
+    "for f in config.json wallpaper.jpg theme_revision wallpapers/*; do "
+    'if [ -f "$f" ]; then md5sum "$f" 2>/dev/null || ok=0; fi; done; '
+    '[ "$ok" = 1 ] && echo end; fi; fi'
 )
 
 

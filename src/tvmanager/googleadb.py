@@ -37,9 +37,10 @@ def _need_adb() -> str:
     return adb
 
 
-def _run(command: list[str], timeout: float, stdin: bytes = b"") -> bytes:
+def _run(command: list[str], timeout: float, stdin: bytes = b"", merge_stderr: bool = True) -> bytes:
+    stderr = subprocess.STDOUT if merge_stderr else subprocess.PIPE
     done = subprocess.run(  # noqa: S603
-        command, input=stdin, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout, creationflags=_HIDDEN
+        command, input=stdin, stdout=subprocess.PIPE, stderr=stderr, timeout=timeout, creationflags=_HIDDEN
     )
     return done.stdout
 
@@ -61,21 +62,25 @@ class GoogleAdbTransport:
         self._adb, self._target = _need_adb(), f"{host}:{port}"
         try:
             answer = _run([self._adb, "connect", self._target], 20).decode("utf-8", "replace")
-            state = _run([self._adb, "-s", self._target, "get-state"], 10).decode("utf-8", "replace").strip()
+            state = (
+                _run([self._adb, "-s", self._target, "get-state"], 10, merge_stderr=False)
+                .decode("utf-8", "replace")
+                .strip()
+            )
         except (OSError, subprocess.TimeoutExpired) as error:
             raise ConnectError("not_paired", "Google's adb couldn't reach the TV.") from error
         if "connected to" not in answer or state != "device":
             raise ConnectError("not_paired", "The TV didn't accept an encrypted connection from this computer.")
 
-    def _on_tv(self, *arguments: str, timeout: float = 60) -> bytes:
+    def _on_tv(self, *arguments: str, timeout: float = 60, merge_stderr: bool = True) -> bytes:
         # -s names this TV exactly, so a command can't reach another one.
-        return _run([self._adb, "-s", self._target, *arguments], timeout)
+        return _run([self._adb, "-s", self._target, *arguments], timeout, merge_stderr=merge_stderr)
 
     def shell(self, command: str) -> str:
-        return self._on_tv("shell", "-T", command).decode("utf-8", "replace")
+        return self._on_tv("shell", "-T", command, merge_stderr=False).decode("utf-8", "replace")
 
     def read(self, path: str) -> bytes:
-        return self._on_tv("exec-out", f"cat {path}", timeout=90)
+        return self._on_tv("exec-out", f"cat {path}", timeout=90, merge_stderr=False)
 
     def send(self, data: bytes, path: str) -> None:
         # The caller compares checksums afterwards, so what adb prints isn't needed.

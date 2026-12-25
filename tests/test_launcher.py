@@ -194,3 +194,25 @@ def test_only_other_ports_fall_back_to_it():
 def test_without_adb_it_says_what_to_install(monkeypatch):
     monkeypatch.setattr(googleadb, "find_adb", lambda: None)
     assert Api().pair("192.168.1.50:37123", "123456")["code"] == "no_adb"
+
+
+def test_googleadb_keeps_stderr_out_of_shell_and_read(monkeypatch):
+    seen = []
+
+    def fake_run(command, **options):
+        seen.append((command, options["stderr"]))
+
+        class Done:
+            stdout = b"connected to 192.168.1.50:40001\n" if "connect" in command else b"device\n"
+
+        return Done()
+
+    monkeypatch.setattr(googleadb, "find_adb", lambda: "adb")
+    monkeypatch.setattr(googleadb.subprocess, "run", fake_run)
+    transport = googleadb.GoogleAdbTransport("192.168.1.50", 40001)
+    transport.shell("getprop ro.product.model")
+    transport.read("/sdcard/Android/data/com.gathin.tvhome/files/config.json")
+    assert seen[0][1] == googleadb.subprocess.STDOUT  # connect
+    assert seen[1][1] == googleadb.subprocess.PIPE  # get-state
+    assert seen[2][1] == googleadb.subprocess.PIPE  # shell
+    assert seen[3][1] == googleadb.subprocess.PIPE  # exec-out read

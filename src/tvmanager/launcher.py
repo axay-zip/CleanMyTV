@@ -14,7 +14,7 @@ from importlib import resources
 from pathlib import Path
 
 from tvmanager import backup, safety, tvfiles
-from tvmanager.changes import ChangeError, check_home
+from tvmanager.changes import ChangeError, app_name, check_home
 from tvmanager.device import LAUNCHER, STAGE_DIR, Change, Query, QueryError, Tv
 from tvmanager.packages import parse_packages
 
@@ -190,7 +190,7 @@ def apply(
         check_home(tv, pause, LAUNCHER)
         lost = checks.in_use.keys() - {plan.stock.split("/")[0]} - safety.run_live_checks(tv).in_use.keys()
         if lost:
-            raise QueryError(f"The TV stopped using {', '.join(sorted(lost))}.")
+            raise QueryError(f"The TV stopped using {', '.join(sorted(map(app_name, lost)))}.")
     except Exception as error:  # noqa: BLE001  whatever went wrong, the original home screen has to come back
         say("undoing_launcher")
         try:

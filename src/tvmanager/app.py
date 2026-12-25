@@ -16,9 +16,9 @@ def build_page() -> str:
     font = base64.b64encode(ui.joinpath("outfit.ttf").read_bytes()).decode()
     page = ui.joinpath("index.html").read_text("utf-8")
     for mark, value in (
+        ("NONCE", nonce),
         ("/*STYLE*/", ui.joinpath("style.css").read_text("utf-8").replace("OUTFIT_DATA", font)),
         ("/*SCRIPT*/", ui.joinpath("app.js").read_text("utf-8")),
-        ("NONCE", nonce),
     ):
         page = page.replace(mark, value)
     return page

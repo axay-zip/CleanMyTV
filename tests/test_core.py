@@ -48,7 +48,7 @@ def test_every_command_is_on_the_read_only_list():
     for query in Query:
         if query is Query.THEME_FILES:  # longer, so checked word by word
             assert not re.search(
-                r"\b(rm|mv|cp|put|write|mkdir|touch|am|pm|settings|content)\b|>(?!/dev/null|&1)", query.value
+                r"\b(rm|mv|cp|put|write|mkdir|touch|am|pm|settings|content|exit)\b|>(?!/dev/null|&1)", query.value
             )
         else:
             assert allowed.fullmatch(query.value), query

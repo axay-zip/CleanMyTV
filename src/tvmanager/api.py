@@ -244,8 +244,8 @@ class Api:
     @_answer
     def apply(self, plan_id):
         """Do the change that was last previewed. Its id is all the page can choose."""
-        tv = self._connected()
         with self._alone():
+            tv = self._connected()
             plan, self._plan = self._plan, None
             if not plan or plan.id != plan_id:
                 raise changes.ChangeError("Preview the change again first.")

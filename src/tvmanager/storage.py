@@ -78,7 +78,7 @@ def load_signer():
 
         # adb-shell's own writer adds this computer's user and host name. The TV only needs a label.
         write_private(public, base64.b64encode(encode_pubkey(str(private))) + b" tv-home-manager")
-    return PythonRSASigner(public.read_text(), private.read_text())
+    return PythonRSASigner(public.read_text(encoding="utf-8"), private.read_text(encoding="utf-8"))
 
 
 def forget_key() -> bool:

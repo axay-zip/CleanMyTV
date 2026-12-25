@@ -41,8 +41,9 @@ const PHASES = {
   switching_apps: "Changing the apps…", undoing_apps: "That didn't work. Putting the apps back…",
   undoing: "That didn't work. Putting your old home screen back…",
 };
-const state = { tv: null, apps: [], group: null, home: null, layout: null, plan: null, images: {}, picked: new Set() };
+const state = { tv: null, apps: [], group: null, home: null, layout: null, plan: null, planKind: "", images: {}, picked: new Set() };
 let api;
+let galleryRun = 0;
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -361,8 +362,12 @@ function drawGallery() {
     row.append(button);
     return row;
   }));
+  const run = ++galleryRun;
   (async () => {
-    for (const image of $("gallery").querySelectorAll("img")) image.src = await imageFor(image.parentNode.dataset.theme);
+    for (const image of $("gallery").querySelectorAll("img")) {
+      if (run !== galleryRun) return;
+      image.src = await imageFor(image.parentNode.dataset.theme);
+    }
   })();
 }
 
@@ -441,7 +446,12 @@ function drawPoints() {
     else if (words[point.status]) what.append(el("small", words[point.status]));
     const button = el("button", "Put it back");
     button.type = "button";
-    button.setAttribute("aria-label", "Put back the home screen from " + new Date(point.created).toLocaleString());
+    const undoLabel = {
+      home: "Put back the home screen from ",
+      apps: "Put back the apps from ",
+      launcher: "Go back to the original home screen from ",
+    }[point.kind] || "Put back the backup from ";
+    button.setAttribute("aria-label", undoLabel + new Date(point.created).toLocaleString());
     button.onclick = () => preview("preview_undo", point.id);
     row.append(what);
     if (point.action !== "uninstall" && !(point.kind === "launcher" && point.status === "reverted")) row.append(button);
@@ -483,6 +493,7 @@ async function preview(name, ...args) {
     return showProblem($("plan-status"), result);
   }
   state.plan = result.plan;
+  state.planKind = name;
   $("plan-title").textContent = result.title;
   const forApps = Boolean(result.items);
   state.action = result.action;
@@ -547,7 +558,9 @@ async function applyPlan() {
   $("plan-close").disabled = false;
   $("plan-close").textContent = "Close";
   if (result.ok && state.action === "launcher") {
-    box.textContent = "Done. The TV passed its checks. You can go back to how it was from Backups.";
+    box.textContent = state.planKind === "preview_undo"
+      ? "Done. Your original home screen is back."
+      : "Done. The TV passed its checks. You can go back to how it was from Backups.";
   } else if (result.ok && forApps) {
     box.textContent = "Done. The TV passed its checks. This change is listed under Backups."
       + (result.refused.length ? " The TV refused to change: " + result.refused.join(", ") + "." : "");
@@ -590,13 +603,16 @@ async function begin() {
     const box = $("finish-status");
     box.textContent = "Asking the TV…";
     $("finish-check").disabled = true;
+    const simulated = state.tv && state.tv.address === "simulated";
     const result = await call("check_off");
     $("finish-check").disabled = false;
     if (!result.ok) return showProblem(box, result);
     setTv(null);
     show("connect");
     if (result.state === "off") {
-      box.textContent = "Debugging is off. The TV refused a new connection.";
+      box.textContent = simulated
+        ? "This was the simulated TV, so there is no real connection to check."
+        : "Debugging is off. The TV refused a new connection.";
       $("finish-close").textContent = "Done";
     } else if (result.state === "on") {
       showProblem(box, { code: "still_on", message: "The TV still accepts debugging connections." });

@@ -95,17 +95,23 @@ def load(root: Path, point_id: str) -> Point:
             raise StorageError("That backup was made by a newer version of this app.")
         if any(not tvfiles.THEME_FILE.fullmatch(name) for name in data["files"]):
             raise StorageError("That backup lists a file that isn't part of a theme.")
-        if data.get("kind", HOME) == HOME:
+        kind = data.get("kind", HOME)
+        if kind == HOME:
             layouts.validate(data["layout"])
-        elif data["kind"] == LAUNCHER_SWITCH:
+        elif kind == LAUNCHER_SWITCH:
             saved = data["launcher"]
-            if not re.fullmatch(r"[\w.]+/[\w.$]+", saved["stock"]) or not isinstance(saved["installed"], bool):
+            if not re.fullmatch(r"[A-Za-z_][\w]*(?:\.\w+)+/[\w.$]+", saved["stock"]) or not isinstance(
+                saved["installed"], bool
+            ):
                 raise StorageError("That backup doesn't name a home screen.")
-        elif data["apps"]["action"] not in ("off", "on", "uninstall") or not all(
-            PACKAGE.fullmatch(package) and isinstance(was_on, bool)
-            for package, was_on in data["apps"]["before"].items()
-        ):
-            raise StorageError("That backup lists something that isn't an app.")
+        elif kind == APPS:
+            if data["apps"]["action"] not in ("off", "on", "uninstall") or not all(
+                PACKAGE.fullmatch(package) and isinstance(was_on, bool)
+                for package, was_on in data["apps"]["before"].items()
+            ):
+                raise StorageError("That backup lists something that isn't an app.")
+        else:
+            raise StorageError("That backup has a kind this version doesn't understand.")
         return Point(point_id, folder, data)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise StorageError(f"The backup could not be read: {folder}") from error
