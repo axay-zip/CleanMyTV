@@ -16,6 +16,11 @@ TV maker it names. Product names belong to their owners.
 - The home screens in the gallery are read from its `themes/` folder. Their wallpapers have their own authors and
   licences, listed in each theme's `CREDITS.md` and shown in the app. Not all of them are MIT.
 - Apps are turned off and on with the commands its clean-up tools use, and its recovery records can be imported.
+- `scripts/build_launcher.py` builds its launcher, which the app can install on a TV. The launcher contains the Outfit
+  typeface (SIL Open Font License 1.1) and Microsoft Fluent Emoji pictures (MIT). Their licences are
+  `FONT-LICENSE-OFL.txt` and `ICONS-LICENSE-FLUENT-EMOJI.txt` in its `launcher/` folder. Releases that include the
+  launcher must include both, and the notices of the AndroidX libraries in it (Apache-2.0).
+- How the launcher is installed and removed follows its `launcher/build-and-install.sh`.
 - The setup and connection help is based on its README and troubleshooting guide.
 
 ```

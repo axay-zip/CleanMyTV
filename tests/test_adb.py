@@ -9,6 +9,7 @@ import threading
 import pytest
 
 from tvmanager import storage
+from tvmanager.api import Api
 from tvmanager.device import AdbTransport, ConnectError, Query, QueryError, Tv
 
 CNXN, AUTH, OPEN, OKAY, CLSE, WRTE = (
@@ -117,3 +118,17 @@ def test_files_are_sent_whole_in_short_commands():
     sent = [re.fullmatch(r"shell:echo (\S+) \| base64 -d >> /data/local/tmp/tvhm/0", piece)[1] for piece in pieces]
     assert b"".join(base64.b64decode(piece) for piece in sent) == data
     assert max(map(len, pieces)) < 34_000
+
+
+def test_an_encrypted_port_is_passed_to_googles_adb():
+    stls = int.from_bytes(b"STLS", "little")
+    fake = FakeTv(greeting=struct.pack("<6I", stls, 0x01000000, 0, 0, 0, stls ^ 0xFFFFFFFF))
+    used = []
+
+    def wireless(host, port):
+        used.append((host, port))
+        raise ConnectError("not_paired", "Pair first.")
+
+    api = Api(transport=lambda _h, _p, *rest: AdbTransport("127.0.0.1", fake.port, *rest), wireless=wireless)
+    assert api.connect("192.168.1.50:40001")["code"] == "not_paired"
+    assert used == [("192.168.1.50", 40001)]

@@ -38,6 +38,22 @@
         </div>
       </form>
       <div id="connect-status" role="status" aria-live="polite"></div>
+      <details id="pairing">
+        <summary>My TV shows a pairing code</summary>
+        <p>For TVs that only have Wireless debugging. This needs <button type="button" class="text" data-link="adb">Google's adb</button> on this computer. It is new here and not yet tried on a real TV.</p>
+        <ol>
+          <li>On the TV, open Developer options, then Wireless debugging, and turn it on.</li>
+          <li>Choose Pair device with pairing code, and copy what it shows here.</li>
+        </ol>
+        <form id="pair-form">
+          <label for="pair-address">Address and port in the pairing window</label>
+          <input id="pair-address" autocomplete="off" spellcheck="false" placeholder="192.168.1.50:37123" required>
+          <label for="pair-code">Pairing code</label>
+          <input id="pair-code" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required>
+          <button type="submit">Pair</button>
+        </form>
+        <div id="pair-status" class="status" role="status" aria-live="polite"></div>
+      </details>
       <div id="saved" hidden>
         <h3>Saved TVs</h3>
         <ul id="saved-list"></ul>

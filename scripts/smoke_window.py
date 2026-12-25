@@ -31,11 +31,11 @@ socket.socket.listen = record_listen
 
 import webview  # noqa: E402
 
-from tvmanager import appchanges  # noqa: E402
+from tvmanager import appchanges, launcher  # noqa: E402
 from tvmanager.api import Api  # noqa: E402
 from tvmanager.app import create_window  # noqa: E402
 from tvmanager.device import Query  # noqa: E402
-from tvmanager.simulator import SimulatedTransport, answers  # noqa: E402
+from tvmanager.simulator import SimulatedTransport, answers, new_tv_answers  # noqa: E402
 
 # Text a TV could send to try to break out of the page or the bridge that carries it.
 HOSTILE = """x'"\\');document.title='owned';//</script><img src=x onerror="document.title='owned'">\u2028${1}"""
@@ -170,16 +170,48 @@ def drive(window):
         check(window, "document.querySelectorAll('img[src=x]').length", 0)
         window.evaluate_js("document.querySelector('nav [data-view=about]').click()")
         snapshot(window, "about")
+        new_tv(window)
     except Exception as error:  # noqa: BLE001  the window must close whatever went wrong
         failures.append(repr(error))
     finally:
         window.destroy()
 
 
-def hostile_tv(*_args):
+def new_tv(window):
+    """A TV still on its original home screen: install the launcher, then go back."""
+    window.evaluate_js("document.getElementById('disconnect').click()")
+    until(window, "document.getElementById('tv-name').textContent === 'No TV connected'")
+    window.evaluate_js("document.getElementById('pairing').open = true")
+    snapshot(window, "pairing")
+    window.evaluate_js(
+        "document.getElementById('address').value='192.168.1.51'; document.getElementById('connect-button').click()"
+    )
+    until(window, "!!document.querySelector('#home-status button')")
+    snapshot(window, "new-tv")
+    window.evaluate_js("document.querySelector('#home-status button').click()")
+    until(window, "!document.getElementById('plan-apply').hidden")
+    snapshot(window, "install-plan")
+    window.evaluate_js("document.getElementById('plan-apply').click()")
+    until(window, "document.getElementById('plan-status').textContent.startsWith('Done.')", 40)
+    window.evaluate_js("document.getElementById('plan-close').click()")
+    until(window, "document.querySelectorAll('#gallery img').length === 35", 40)
+    window.evaluate_js("document.querySelector('nav [data-view=backups]').click()")
+    snapshot(window, "installed-backups")
+    window.evaluate_js("document.querySelector('#points button').click()")
+    until(window, "!document.getElementById('plan-apply').hidden")
+    window.evaluate_js("document.getElementById('plan-apply').click()")
+    until(window, "document.getElementById('plan-status').textContent.startsWith('Done.')", 40)
+    window.evaluate_js("document.getElementById('plan-close').click()")
+    until(window, "document.querySelectorAll('#points button').length === 0")
+
+
+def hostile_tv(host, *_args):
+    if host == "192.168.1.51":
+        return SimulatedTransport(new_tv_answers())
     return SimulatedTransport(answers() | {Query.MODEL: HOSTILE})
 
 
+launcher.launcher_file = lambda: launcher.LauncherFile(b"stand-in", "3.7", 26)  # a fresh clone has none
 appchanges.RECORDS = Path(os.environ["TVMANAGER_HOME"]) / "none"  # never read this computer's real records
 window = create_window(Api(transport=hostile_tv))
 webview.start(drive, window, private_mode=True)

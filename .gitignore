@@ -15,3 +15,7 @@ tvs.json
 *.jks
 *.keystore
 .env*
+
+# Built by scripts/build_launcher.py
+src/tvmanager/data/launcher.json
+*.p12

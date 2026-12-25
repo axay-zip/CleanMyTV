@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). The number lives in `src/tvmanager/__init__.py`.
 
+## 0.4.0 (unreleased)
+
+- Install the cleanyourtv launcher on classic Android TV, and go back to the original home screen.
+- Pairing for TVs that only offer Wireless debugging, through Google's own adb. Not yet tried on a real TV.
+- `scripts/build_launcher.py` builds the launcher from the pinned source and signs it with the project's own key.
+
 ## 0.3.0 (unreleased)
 
 - Turn apps off and on, one or many at a time, with a review of what stops working.

@@ -93,9 +93,7 @@ def read_state(tv: Tv) -> State:
 
 def require_launcher(tv: Tv) -> None:
     if LAUNCHER not in _components(tv.ask(Query.HOME)):
-        raise ChangeError(
-            "This TV's home screen isn't the cleanyourtv launcher, so these looks can't be used on it yet."
-        )
+        raise ChangeError("This TV's home screen isn't the cleanyourtv launcher, so these looks can't be used on it.")
 
 
 # ---- working out a change ----------------------------------------------------------------------
@@ -232,8 +230,8 @@ def _swap(tv: Tv, prepared: tuple[Change, dict[str, str]]) -> None:
     tv.restart_home()
 
 
-def check_home(tv: Tv, pause: Callable[[float], None], home: str = LAUNCHER) -> None:
-    """Home must still be the same app, stay running, and be on screen if the TV is awake."""
+def check_home(tv: Tv, pause: Callable[[float], None], home: str = LAUNCHER, chosen: bool = True) -> None:
+    """This app must stay running, be on screen if the TV is awake and, if `chosen`, be what Home opens."""
     steady, seen = 0, None
     for _ in range(12):
         pause(1.5)
@@ -249,7 +247,7 @@ def check_home(tv: Tv, pause: Callable[[float], None], home: str = LAUNCHER) -> 
             break
     else:
         raise QueryError("The home screen did not open properly.")
-    if home not in _components(tv.ask(Query.HOME)):
+    if chosen and home not in _components(tv.ask(Query.HOME)):
         raise QueryError("The TV's home screen changed to another app.")
 
 

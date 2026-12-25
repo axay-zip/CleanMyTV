@@ -9,7 +9,7 @@ import functools
 import threading
 import time
 
-from tvmanager import __version__, appchanges, backup, changes, packages, storage, themes
+from tvmanager import __version__, appchanges, backup, changes, googleadb, launcher, packages, storage, themes
 from tvmanager import layout as layouts
 from tvmanager.device import LAUNCHER, AdbTransport, ConnectError, Query, QueryError, Tv, parse_address
 from tvmanager.safety import _components
@@ -19,6 +19,7 @@ PAGE_FUNCTIONS = (
     "start",
     "progress",
     "connect",
+    "pair",
     "connect_simulated",
     "apps",
     "home",
@@ -27,6 +28,7 @@ PAGE_FUNCTIONS = (
     "preview_layout",
     "preview_undo",
     "preview_apps",
+    "preview_launcher",
     "keep_as_it_is",
     "import_record",
     "apply",
@@ -36,6 +38,7 @@ PAGE_FUNCTIONS = (
     "open_link",
 )
 LINKS = {
+    "adb": "https://developer.android.com/tools/releases/platform-tools",
     "cleanyourtv": "https://github.com/Gathin23/cleanyourtv",
     "help": "https://github.com/Gathin23/cleanyourtv/blob/main/docs/TROUBLESHOOTING.md#connecting",
 }
@@ -82,14 +85,15 @@ def _describe_point(point):
 
 
 class Api:
-    def __init__(self, open_link=None, transport=AdbTransport, pause=time.sleep):
+    def __init__(self, open_link=None, transport=AdbTransport, pause=time.sleep, wireless=googleadb.GoogleAdbTransport):
         self._open_link = open_link
         self._transport = transport
         self._tv: Tv | None = None
         self._info = None
         self._identity = ""
-        self._plan: changes.Plan | appchanges.AppPlan | None = None
+        self._plan: changes.Plan | appchanges.AppPlan | launcher.LauncherPlan | None = None
         self._pause = pause
+        self._wireless = wireless
         self._phase = "idle"
         self._busy = threading.Lock()
 
@@ -112,7 +116,7 @@ class Api:
             def waiting():
                 self._phase = "waiting"
 
-            tv = Tv(self._transport(host, port, storage.load_signer(), waiting))
+            tv = Tv(self._open(host, port, waiting))
             self._phase = "reading"
             try:
                 info = tv.info()
@@ -125,6 +129,12 @@ class Api:
                 raise
             self._tv, self._info, self._identity = tv, info, identity or f"address-{host}"
             return {"tv": self._describe(shown), "different_tv": before["name"] if changed else ""}
+
+    @_answer
+    def pair(self, address, code):
+        host, port = parse_address(str(address))
+        with self._alone():
+            googleadb.pair(host, port, str(code).strip())
 
     @_answer
     def connect_simulated(self):
@@ -157,7 +167,11 @@ class Api:
         try:
             changes.require_launcher(tv)
         except changes.ChangeError as error:
-            return result | {"unsupported": str(error)}
+            try:
+                launcher.plan_install(tv)
+                return result | {"unsupported": str(error), "installable": True}
+            except changes.ChangeError as reason:
+                return result | {"unsupported": str(reason), "installable": False}
         state = changes.read_state(tv)
         layout = self._layout(state)
         tiles = _components(tv.ask(Query.TILES)) - {LAUNCHER}
@@ -190,11 +204,17 @@ class Api:
         point = backup.load(self._root(), str(point_id))
         if point.kind == backup.APPS:
             return self._offer_apps(appchanges.plan_undo(self._connected(), self._info.brand, point))
+        if point.kind == backup.LAUNCHER_SWITCH:
+            return self._offer_apps(launcher.plan_undo(self._connected(), point))
         return self._offer(changes.plan_undo(self._ready(), point))
 
     @_answer
     def preview_apps(self, action, chosen):
         return self._offer_apps(appchanges.plan(self._connected(), self._info.brand, action, chosen))
+
+    @_answer
+    def preview_launcher(self):
+        return self._offer_apps(launcher.plan_install(self._connected()))
 
     @_answer
     def keep_as_it_is(self, point_id):
@@ -220,6 +240,9 @@ class Api:
                     tv, self._root(), plan, self._info.name, self._info.brand, self._say, self._pause
                 )
                 return {"point": point.id, "refused": refused}
+            if isinstance(plan, launcher.LauncherPlan):
+                point = launcher.apply(tv, self._root(), plan, self._info.name, self._say, self._pause)
+                return {"point": point.id, "refused": []}
             mine = self._layout(changes.read_state(tv))
             point = changes.apply(tv, self._root(), plan, self._info.name, mine, self._say, self._pause)
             return {"point": point.id, "refused": []}
@@ -256,6 +279,15 @@ class Api:
             self._phase = "idle"
             self._busy.release()
 
+    def _open(self, host, port, waiting):
+        try:
+            return self._transport(host, port, storage.load_signer(), waiting)
+        except ConnectError as error:
+            # A Wireless debugging port answers, but wants encryption this app's own connection can't do.
+            if error.code != "protocol" or port == 5555:
+                raise
+            return self._wireless(host, port)
+
     def _say(self, phase):
         self._phase = phase
 
@@ -283,7 +315,7 @@ class Api:
         return {
             "plan": plan.id,
             "title": plan.title,
-            "action": plan.action,
+            "action": getattr(plan, "action", "launcher"),
             "items": plan.items,
             "notes": plan.notes,
             "unchanged": False,

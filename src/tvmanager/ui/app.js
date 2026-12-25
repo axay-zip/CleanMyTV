@@ -20,6 +20,11 @@ const HELP = {
   not_allowed: ["Connect again and watch the TV for a message asking to allow debugging.",
     "Choose Allow with the remote. Tick Always allow to skip this next time."],
   protocol: ["Check the address belongs to the TV and not another device.", "Restart the TV and try again."],
+  no_adb: ["Install Google's SDK Platform-Tools using the link above, then open this app again."],
+  pairing: ["Check the address, port and code. The port in the pairing window is different from the one on the main screen.",
+    "The code changes each time you open that window, so use the one it shows now."],
+  not_paired: ["Pair this computer first, under My TV shows a pairing code.",
+    "Use the address and port from the main Wireless debugging screen. The port changes when debugging or the TV restarts."],
   lost: ["Check the TV is still on, then try again."],
   unfinished: ["Check the TV is on, then connect to it again.", "Open Backups and choose Put it back."],
   not_connected: ["Open Connect and enter the TV's address."],
@@ -27,6 +32,8 @@ const HELP = {
 const PHASES = {
   backing_up: "Saving a backup…", sending: "Sending the new home screen. Nothing has changed yet…",
   applying: "Switching the home screen…", checking: "Checking the TV's home screen…",
+  installing: "Installing the new home screen…", switching_home: "It opens. Switching the TV to it…",
+  undoing_launcher: "Bringing back the original home screen…",
   switching_apps: "Changing the apps…", undoing_apps: "That didn't work. Putting the apps back…",
   undoing: "That didn't work. Putting your old home screen back…",
 };
@@ -303,7 +310,7 @@ async function loadHome() {
   if (!result.ok) return boxes.forEach((box) => showProblem(box, result));
   state.home = result;
   boxes.forEach((box) => { box.textContent = ""; });
-  if (result.unfinished && result.unfinished.kind === "home") {
+  if (result.unfinished && result.unfinished.kind !== "apps") {
     boxes.forEach((box) => {
       showProblem(box, { message: "The last change to this TV didn't finish." });
       const button = el("button", "Put the old home screen back");
@@ -314,7 +321,12 @@ async function loadHome() {
   }
   drawPoints();
   if (result.unsupported) {
-    for (const name of ["home", "layout"]) showProblem($(name + "-status"), { message: result.unsupported });
+    for (const name of ["home", "layout"]) {
+      const box = $(name + "-status");
+      if (!result.installable) { showProblem(box, { message: result.unsupported }); continue; }
+      box.replaceChildren(el("p", "This TV has its original home screen. Install the cleanyourtv launcher to use these looks. You can go back at any time."),
+        button("See what it does", () => preview("preview_launcher")));
+    }
     return;
   }
   $("home-body").hidden = $("layout-form").hidden = false;
@@ -421,13 +433,14 @@ function drawPoints() {
     const what = el("span", undefined, "who");
     what.append(el("b", point.reason), el("small", new Date(point.created).toLocaleString() + (point.first ? ". Always kept." : "")));
     if (point.apps.length) what.append(el("small", point.apps.join(", ")));
-    if (words[point.status]) what.append(el("small", words[point.status]));
+    if (point.kind === "launcher" && point.status === "reverted") what.append(el("small", "The original home screen is back."));
+    else if (words[point.status]) what.append(el("small", words[point.status]));
     const button = el("button", "Put it back");
     button.type = "button";
     button.setAttribute("aria-label", "Put back the home screen from " + new Date(point.created).toLocaleString());
     button.onclick = () => preview("preview_undo", point.id);
     row.append(what);
-    if (point.action !== "uninstall") row.append(button);
+    if (point.action !== "uninstall" && !(point.kind === "launcher" && point.status === "reverted")) row.append(button);
     return row;
   });
   $("records").replaceChildren(...state.home.records.map((record) => {
@@ -468,6 +481,7 @@ async function preview(name, ...args) {
   state.plan = result.plan;
   $("plan-title").textContent = result.title;
   const forApps = Boolean(result.items);
+  state.action = result.action;
   $("plan-heading").hidden = $("plan-pictures").hidden = forApps;
   $("plan-apps").replaceChildren(...(result.items || []).map((item) => {
     const row = el("li");
@@ -482,7 +496,7 @@ async function preview(name, ...args) {
     $("plan-description").textContent = "";
     $("plan-settings").hidden = $("plan-credits").hidden = true;
     $("plan-details").hidden = $("plan-apply").hidden = false;
-    $("plan-apply").textContent = name === "preview_undo" ? "Put it back" : result.title;
+    $("plan-apply").textContent = name === "preview_undo" ? "Put it back" : name === "preview_launcher" ? "Install" : result.title;
     $("plan-sure").hidden = result.action !== "uninstall";
     $("plan-apply").disabled = result.action === "uninstall";
     return;
@@ -528,7 +542,9 @@ async function applyPlan() {
   state.plan = state.home = null;
   $("plan-close").disabled = false;
   $("plan-close").textContent = "Close";
-  if (result.ok && forApps) {
+  if (result.ok && state.action === "launcher") {
+    box.textContent = "Done. The TV passed its checks. You can go back to how it was from Backups.";
+  } else if (result.ok && forApps) {
     box.textContent = "Done. The TV passed its checks. This change is listed under Backups."
       + (result.refused.length ? " The TV refused to change: " + result.refused.join(", ") + "." : "");
   } else if (result.ok) box.textContent = "Done. Your TV has the new home screen, and the old one is under Backups.";
@@ -543,6 +559,19 @@ async function begin() {
   document.querySelectorAll("nav button").forEach((button) => { button.onclick = () => show(button.dataset.view); });
   document.querySelectorAll("[data-link]").forEach((button) => { button.onclick = () => call("open_link", button.dataset.link); });
   $("connect-form").onsubmit = (event) => { event.preventDefault(); connectTo($("address").value); };
+  $("pair-form").onsubmit = async (event) => {
+    event.preventDefault();
+    const box = $("pair-status");
+    box.textContent = "Pairing…";
+    connecting(true);
+    const result = await call("pair", $("pair-address").value, $("pair-code").value);
+    connecting(false);
+    $("pair-code").value = "";
+    if (!result.ok) return showProblem(box, result);
+    box.textContent = "Paired. Close that window on the TV, then type the address and port from the main Wireless debugging screen above and choose Connect.";
+    $("address").value = $("pair-address").value.split(":")[0] + ":";
+    $("address").focus();
+  };
   $("simulated").onclick = async () => {
     const result = await call("connect_simulated");
     if (result.ok) await opened(result); else showProblem($("connect-status"), result);

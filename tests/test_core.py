@@ -42,6 +42,7 @@ def test_every_command_is_on_the_read_only_list():
         r"|settings get secure \w+"
         r"|dumpsys (webviewupdate|tv_input|window \| grep mCurrentFocus|power \| grep mWakefulness=)"
         r"|pidof [\w.]+"
+        r"|pm list users"
         r"|cmd package (resolve-activity|query-activities) --brief( -[adct] [\w.:/-]+)+"
     )
     for query in Query:
@@ -66,10 +67,11 @@ def test_only_one_place_in_the_code_talks_to_the_tv():
     for call in ("_device.shell(", "_device.exec_out("):
         assert source.count(call) == 1
     for path in (ROOT / "src/tvmanager").glob("*.py"):
-        assert path.name in ("tvfiles.py", "appchanges.py", "device.py") or not re.search(
+        assert path.name == "googleadb.py" or "subprocess" not in path.read_text("utf-8"), path
+        assert path.name in ("tvfiles.py", "appchanges.py", "launcher.py", "device.py") or not re.search(
             r"\bChange\(", path.read_text("utf-8")
         ), path
-    for call in ("_device.push(", ".reboot(", ".root(", "streaming_shell(", "subprocess", "os.system"):
+    for call in ("_device.push(", ".reboot(", ".root(", "streaming_shell(", "shell=True", "os.system"):
         assert call not in source
 
 

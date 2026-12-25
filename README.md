@@ -2,9 +2,9 @@
 
 Change the look of your own Android TV or Google TV without losing your layout, and see what every app on it does.
 
-Version 0.3.0 can turn apps off on any Android TV it can connect to. It can change the home screen on TVs that already
-use the [cleanyourtv](https://github.com/Gathin23/cleanyourtv) launcher, but can't install that launcher yet: see
-[the plan](docs/plan.md).
+Version 0.4.0 can turn apps off on any Android TV it can connect to. The home screens need the
+[cleanyourtv](https://github.com/Gathin23/cleanyourtv) launcher, which the app can install on classic Android TV but not
+on Google TV: see [newer TVs](docs/new-tvs.md).
 
 ## What it does
 
@@ -12,6 +12,8 @@ use the [cleanyourtv](https://github.com/Gathin23/cleanyourtv) launcher, but can
 - Shows cleanyourtv's 35 home screens. Pick one, see exactly what will change, then use it.
 - Keeps your dock, hidden apps, columns, rows and clock with every look, and lets you edit them.
 - Backs up the home screen before every change and checks the backup. If a change fails, it puts the old one back.
+- Installs the launcher on classic Android TV, checks that it opens before switching to it, and can bring the original
+  home screen back.
 - Turns apps off and on again. "Select suggested" ticks the likely junk, and you review it before anything happens.
   Afterwards the app checks that Home opens and that HDMI, the keyboard and the rest still work. If not, it undoes it.
 - Uninstalls apps that were added later. This is the only thing that can't be undone, so it asks twice.
@@ -21,7 +23,8 @@ use the [cleanyourtv](https://github.com/Gathin23/cleanyourtv) launcher, but can
   doesn't answer, everything that might be the answer is locked.
 - Includes a simulated TV, so you can try it without one.
 
-It can't yet connect to TVs that only offer Wireless debugging with a pairing code.
+TVs that only offer Wireless debugging with a pairing code need Google's own `adb` on your computer. That part has not
+been tried on a real TV yet.
 
 Two things live inside the launcher where no app can read them: the order you arranged with the remote, and choices
 made in the launcher's own settings. They can't be backed up. A change of look resets the launcher's settings. It keeps
@@ -48,6 +51,8 @@ py -m venv .venv
 .venv\Scripts\pip install --require-hashes -r requirements.lock
 $env:PYTHONPATH = "src"; .venv\Scripts\python -m tvmanager
 ```
+
+A copy run from source has no launcher to install until you build it: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Windows has not been tried on a real PC yet.
 

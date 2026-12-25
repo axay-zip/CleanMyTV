@@ -61,6 +61,7 @@ class Query(Enum):
     TV_INPUTS = "dumpsys tv_input"
     SDK = "getprop ro.build.version.sdk"
     TILES = f"cmd package query-activities --brief {_TILES}"
+    USERS = "pm list users"
     THEME_FILES = _THEME_FILES
     FOCUS = "dumpsys window | grep mCurrentFocus"
     AWAKE = "dumpsys power | grep mWakefulness="

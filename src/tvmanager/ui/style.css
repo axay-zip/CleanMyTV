@@ -57,6 +57,12 @@ main > section { padding: 32px 28px 40px; }
 .problem { border-left: 4px solid var(--warn); padding-left: 14px; }
 .problem strong { color: var(--warn); }
 .problem ul { margin: 6px 0 0; padding-left: 18px; }
+#pairing { margin-top: 28px; }
+#pairing summary { cursor: pointer; font-weight: 600; }
+#pairing p, #pairing ol { margin: 10px 0; }
+#pairing ol { padding-left: 20px; }
+#pair-form { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; align-items: center; }
+#pair-form button { grid-column: 2; justify-self: start; }
 #saved { margin-top: 32px; }
 #saved ul { list-style: none; margin: 8px 0 0; padding: 0; }
 #saved li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }

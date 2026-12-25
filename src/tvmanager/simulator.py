@@ -29,6 +29,9 @@ TILES = [
 DISABLED = ["com.google.android.tvlauncher", "com.tcl.bi", "com.tcl.bootadservice"]
 
 
+STOCK_HOME = "com.google.android.tvlauncher"
+
+
 def _listing(names) -> str:
     return "\n".join(f"package:{name}" for name in names)
 
@@ -55,12 +58,23 @@ def answers() -> dict[Query, str]:
         Query.WEBVIEW: "Current WebView Update Service state\n"
         "  Current WebView package (name, version): (com.google.android.webview, 90.0.4430.91)",
         Query.SDK: "28",
+        Query.USERS: "Users:\n\tUserInfo{0:Owner:13} running",
         Query.TILES: "\n".join(f"  {name}/.MainActivity" for name in (LAUNCHER, *TILES)),
         Query.FOCUS: f"  mCurrentFocus=Window{{1 u0 {LAUNCHER}/{LAUNCHER}.MainActivity}}",
         Query.AWAKE: "  mWakefulness=Awake",
         Query.LAUNCHER_PROCESS: "4242",
         Query.TV_INPUTS: "  inputMap: inputId -> TvInputState\n"
         "    com.tcl.tvinput/.TvPassThroughService/HW5: TvInputState{}",
+    }
+
+
+def new_tv_answers() -> dict[Query, str]:
+    """A TV still on its original home screen."""
+    return answers() | {
+        Query.ADDED: _listing(p for p in ADDED if p != LAUNCHER),
+        Query.DISABLED: "",
+        Query.HOME: f"priority=2\n{STOCK_HOME}/.MainActivity",
+        Query.FOCUS: f"  mCurrentFocus=Window{{1 u0 {STOCK_HOME}/{STOCK_HOME}.MainActivity}}",
     }
 
 
@@ -74,6 +88,8 @@ class SimulatedTransport:
         self.theme: dict[str, bytes] = {"config.json": b'{"rows_below_dock": 1}\n'}
         self.staged: dict[str, bytes] = {}
         self.restarts = 0
+        self.install_answer = "Success"
+        self.easy_home = False  # switches Home without turning the original off
         self.refuses: set[str] = set()  # apps it will not change
 
     def shell(self, command: str) -> str:
@@ -98,8 +114,22 @@ class SimulatedTransport:
         return f"{LAUNCHER}/.MainActivity" if "resolve-activity" in command else "null"
 
     def _change(self, command: str) -> str | None:
+        if found := re.match(r"am start -W -n (\S+)/", command):
+            self._show(found[1])
+            return "Status: ok"
         if command.startswith("am start "):
+            self._show(self.replies[Query.HOME].split()[-1].split("/")[0])
             return ""
+        if command.startswith("pm install "):
+            if self.install_answer == "Success" and self.staged.get("0"):
+                self.replies[Query.ADDED] += f"\npackage:{LAUNCHER}"
+            return self.install_answer
+        if found := re.match(r"cmd package set-home-activity --user 0 (\S+) ", command):
+            # Like a real Android TV: it says Success, but the stock home keeps Home while it is on.
+            stock_on = STOCK_HOME not in self.replies[Query.DISABLED]
+            chosen = f"{STOCK_HOME}/.MainActivity" if stock_on and not self.easy_home else found[1]
+            self.replies[Query.HOME] = "priority=0\n" + chosen
+            return "Success"
         if found := re.match(r"pm (disable-user --user 0|enable|uninstall) (\S+) ", command):
             return self._change_app(found[1], found[2])
         if command.startswith(f"rm -rf {STAGE_DIR}"):
@@ -115,6 +145,9 @@ class SimulatedTransport:
             return ""
         return None
 
+    def _show(self, package: str) -> None:
+        self.replies[Query.FOCUS] = f"  mCurrentFocus=Window{{1 u0 {package}/{package}.MainActivity}}"
+
     def _change_app(self, verb: str, package: str) -> str:
         if package in self.refuses:
             return "Error: java.lang.SecurityException: Cannot disable a protected package"
@@ -125,6 +158,8 @@ class SimulatedTransport:
         elif verb != "enable":
             off.append(package)
         self.replies[Query.DISABLED] = _listing(off)
+        if package == LAUNCHER and verb == "uninstall":
+            self.replies[Query.HOME] = f"priority=0\n{STOCK_HOME}/.MainActivity"
         return "Success"
 
     def read(self, path: str) -> bytes:

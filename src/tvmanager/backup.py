@@ -18,7 +18,7 @@ from tvmanager.storage import FORMAT, StorageError, write_private
 
 KEEP = 30
 APPLYING, DONE, REVERTED = "applying", "done", "reverted"
-HOME, APPS = "home", "apps"
+HOME, APPS, LAUNCHER_SWITCH = "home", "apps", "launcher"
 _ID = re.compile(r"[0-9]{8}-[0-9]{6}(-[0-9]{1,3})?")
 
 _HOW_TO_UNDO = f"""\
@@ -97,6 +97,10 @@ def load(root: Path, point_id: str) -> Point:
             raise StorageError("That backup lists a file that isn't part of a theme.")
         if data.get("kind", HOME) == HOME:
             layouts.validate(data["layout"])
+        elif data["kind"] == LAUNCHER_SWITCH:
+            saved = data["launcher"]
+            if not re.fullmatch(r"[\w.]+/[\w.$]+", saved["stock"]) or not isinstance(saved["installed"], bool):
+                raise StorageError("That backup doesn't name a home screen.")
         elif data["apps"]["action"] not in ("off", "on", "uninstall") or not all(
             PACKAGE.fullmatch(package) and isinstance(was_on, bool)
             for package, was_on in data["apps"]["before"].items()
@@ -172,6 +176,34 @@ def create_for_apps(
         if action == "uninstall":
             commands = "    An uninstalled app can't be put back this way. Install it again on the TV."
         (folder / "HOW-TO-UNDO.txt").write_text(_HOW_TO_UNDO_APPS + commands + "\n", "utf-8")
+        _write(point)
+        if load(root, point.id).data != point.data:
+            raise StorageError("The backup could not be read back.")
+    return point
+
+
+def create_for_launcher(root: Path, reason: str, tv_name: str, saved: dict) -> Point:
+    """Save which home screen the TV had. Always kept, because it is the way back to the original."""
+    now = datetime.now()
+    with _new_folder(root, now) as folder:
+        data = {
+            "format": FORMAT,
+            "kind": LAUNCHER_SWITCH,
+            "created": now.isoformat(timespec="seconds"),
+            "reason": reason,
+            "tv": tv_name,
+            "status": APPLYING,
+            "first": True,
+            "files": {},
+            "launcher": saved,
+        }
+        point = Point(folder.name, folder, data)
+        package = saved["stock"].split("/")[0]
+        commands = [f"pm enable {package}", f"cmd package set-home-activity --user 0 {saved['stock']}"]
+        commands += [] if saved["installed"] else [f"pm uninstall {LAUNCHER}"]
+        text = _HOW_TO_UNDO_APPS.replace("put these apps back", "get the original home screen back", 1)
+        text += "\n".join(f"    adb shell {command}" for command in commands) + "\n"
+        (folder / "HOW-TO-UNDO.txt").write_text(text, "utf-8")
         _write(point)
         if load(root, point.id).data != point.data:
             raise StorageError("The backup could not be read back.")
