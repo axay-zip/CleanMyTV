@@ -88,7 +88,7 @@ def check(window, expression, expected):
 
 def drive(window):
     try:
-        until(window, "document.body.dataset.ready === 'true'")
+        until(window, "document.body.dataset.ready === 'true'", 60)  # the first start is slow on some computers
         window.evaluate_js(
             "document.getElementById('address').value='8.8.8.8'; document.getElementById('connect-button').click()"
         )

@@ -9,7 +9,8 @@ python3 -m venv .venv
 PYTHONPATH=src .venv/bin/python scripts/smoke_window.py    # opens the real window for a few seconds
 ```
 
-- Work on a branch and open a pull request. `main` always works.
+- Work on a branch and open a pull request. `main` always works, so run the checks above before pushing.
+  GitHub runs them only when asked: Actions, Tests, Run workflow.
 - **App descriptions** live in `src/tvmanager/data/catalogue.json`, one app per line. Say what the app does and, for
   `protected` and `job`, what stops without it. `junk` needs a reason of its own: being on many lists isn't one.
 - **Moving to a newer cleanyourtv:** update the submodule, run `scripts/build_evidence.py`, and review the protected

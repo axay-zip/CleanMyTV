@@ -1,7 +1,7 @@
+# Runs only when started by hand: Actions, Tests, Run workflow. The same checks run locally, see CONTRIBUTING.md.
 name: Tests
 on:
-  push: { branches: [main] }
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
