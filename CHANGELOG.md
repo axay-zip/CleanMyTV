@@ -2,9 +2,9 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). The number lives in `src/tvmanager/__init__.py`.
 
-## 1.0.0-rc.1
+## 1.0.0 (25 December 2026)
 
-First version to download, for testing.
+First version to download. The versions below were steps towards it and were never released.
 
 - A Windows installer and a Mac app that need nothing else installed.
 - Finish safely: steps to turn debugging off, and a check that the TV refuses connections.
